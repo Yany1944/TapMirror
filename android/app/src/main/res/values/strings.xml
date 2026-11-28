@@ -276,4 +276,64 @@
     <string name="share_opened">Opened on %1$s</string>
     <string name="share_copied">Copied to the clipboard of %1$s</string>
     <string name="share_nothing">Nothing to send</string>
+
+    <!-- turning the PC on (from limcore-wol by limon) -->
+    <string name="wol_section">Turning on the PC</string>
+    <string name="wol_mac">MAC address</string>
+    <string name="wol_mac_hint">AA:BB:CC:DD:EE:FF, empty = automatic</string>
+    <string name="wol_mac_bad">Format: AA:BB:CC:DD:EE:FF</string>
+    <string name="wol_auto_value">Auto · %1$s</string>
+    <string name="wol_none">Not known yet</string>
+    <string name="wol_auto">Auto</string>
+    <string name="wol_bcast">Broadcast address</string>
+    <string name="wol_bcast_hint">e.g. 192.168.1.255, empty = automatic</string>
+    <string name="wol_bcast_bad">An IPv4 address, like 192.168.1.255</string>
+    <string name="wol_port">Port</string>
+    <string name="port_bad">From 1 to 65535</string>
+    <string name="wol_hint">The PC tells its MAC on its own. Wake-on-LAN must be on in the PC\'s BIOS and network card settings.</string>
+    <string name="ssh_section">Through the router</string>
+    <string name="ssh_on">Wake from any network</string>
+    <string name="ssh_host">Router address</string>
+    <string name="ssh_host_hint">Address or name reachable from outside</string>
+    <string name="ssh_port">SSH port</string>
+    <string name="ssh_user">Login</string>
+    <string name="ssh_auth">Sign-in</string>
+    <string name="ssh_auth_password">Password</string>
+    <string name="ssh_auth_key">Key</string>
+    <string name="ssh_password">Password</string>
+    <string name="ssh_key">Private key</string>
+    <string name="ssh_key_hint">Paste the key (-----BEGIN … KEY-----)</string>
+    <string name="ssh_passphrase">Key passphrase</string>
+    <string name="ssh_cmd">Wake command</string>
+    <string name="ssh_cmd_hint">ether-wake -i br0 (the MAC is added)</string>
+    <string name="ssh_not_set">Not set</string>
+    <string name="ssh_saved">Saved</string>
+    <string name="ssh_test">Check connection</string>
+    <string name="ssh_testing">Connecting to the router…</string>
+    <string name="ssh_test_ok">Connected. %1$s\n\nRouter key: %2$s</string>
+    <string name="ssh_reset_key">Forget router key</string>
+    <string name="ssh_reset_key_q">Only if you reset or replaced the router. Saved key: %1$s</string>
+    <string name="ssh_hint">A router with SSH and ether-wake (OpenWrt, Keenetic, ASUS Merlin…). The password is stored encrypted. Based on limcore-wol by limon.</string>
+    <string name="ssh_err_no_host">No router address</string>
+    <string name="ssh_err_no_user">No login</string>
+    <string name="ssh_err_command">The router reported an error: %1$s</string>
+    <string name="ssh_err_key_changed">The router\'s key has changed. If you didn\'t reset the router, someone may pose as it. Otherwise forget the key in Settings.</string>
+    <string name="ssh_err_auth">Wrong login, password or key</string>
+    <string name="ssh_err_timeout">The router didn\'t answer in time</string>
+    <string name="ssh_err_unknown_host">Can\'t find the router by this address</string>
+    <string name="ssh_err_refused">Connection refused: check the port and that SSH is on</string>
+    <string name="ssh_err_bad_key">The key can\'t be read</string>
+    <string name="wake_sending">Waking up the PC…</string>
+    <string name="wake_sent_router">Wake-up sent through the router to %1$s</string>
+    <string name="wake_router_failed_local">Sent on this network. The router failed: %1$s</string>
+    <string name="wake_router_failed">The router failed: %1$s</string>
+    <string name="tile_wake_label">Turn on PC</string>
+    <string name="tile_off_label">Turn off PC</string>
+    <string name="tile_wake_no_mac">Set up in the app</string>
+    <string name="tile_wake_sent">Sent</string>
+    <string name="tile_wake_router">Sent via router</string>
+    <string name="tile_wake_router_failed">Router failed</string>
+    <string name="tile_failed_short">Failed</string>
+    <string name="tile_sending">Sending…</string>
+    <string name="tile_off_sent">Shutting down</string>
 </resources>

@@ -62,6 +62,29 @@
             </intent-filter>
         </activity>
 
+        <!-- turn the PC on (Wake-on-LAN, also through the router) and off, from the shade -->
+        <service
+            android:name=".PowerTiles$Wake"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_wake"
+            android:label="@string/tile_wake_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".PowerTiles$Shutdown"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_off"
+            android:label="@string/tile_off_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <service
             android:name=".MirrorTile"
             android:exported="true"

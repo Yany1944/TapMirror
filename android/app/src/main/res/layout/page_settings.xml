@@ -52,6 +52,23 @@
             <Switch android:id="@+id/swHaptics" style="@style/Toggle" android:text="@string/set_haptics" />
         </LinearLayout>
 
+        <!-- turning the PC on: Wake-on-LAN by hand and through the home router (from any network) -->
+        <TextView style="@style/Section" android:text="@string/wol_section" />
+        <LinearLayout android:id="@+id/wakeList" style="@style/List" />
+        <TextView
+            style="@style/Hint"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:text="@string/wol_hint" />
+
+        <TextView style="@style/Section" android:text="@string/ssh_section" />
+        <LinearLayout android:id="@+id/routerList" style="@style/List" />
+        <TextView
+            style="@style/Hint"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:text="@string/ssh_hint" />
+
         <TextView style="@style/Section" android:text="@string/setup" />
 
         <LinearLayout style="@style/Card">

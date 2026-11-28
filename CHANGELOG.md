@@ -6,6 +6,19 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-28
+
+### Added
+
+- Turning the PC on from any network: the phone asks the home router over SSH to send the wake packet (ether-wake), next to the usual Wake-on-LAN on the home network. Settings → "Turning on the PC" → "Through the router": address, port, login, password or key, command, and a connection check. The password and key are stored encrypted (Android Keystore); the router's key is remembered on the first connection and checked every time after. Based on [limcore-wol](https://github.com/l-limon-l/limcore-wol) by limon. / Включение ПК из любой сети: телефон просит домашний роутер по SSH отправить сигнал пробуждения (ether-wake), вместе с обычным Wake-on-LAN в домашней сети. Настройки → «Включение ПК» → «Через роутер»: адрес, порт, логин, пароль или ключ, команда и проверка подключения. Пароль и ключ хранятся зашифрованными (Android Keystore); ключ роутера запоминается при первом подключении и проверяется каждый раз. По мотивам [limcore-wol](https://github.com/l-limon-l/limcore-wol) от limon.
+- Wake-on-LAN by hand: MAC, broadcast address and port, for when the automatic ones aren't enough. / Wake-on-LAN вручную: MAC, широковещательный адрес и порт, если автоматических недостаточно.
+- Quick Settings tiles "Turn on PC" and "Turn off PC" (asks first). / Плитки «Включить ПК» и «Выключить ПК» (с подтверждением).
+
+### Changed
+
+- The PC app is unchanged apart from the version number. / Программа на ПК не изменилась, кроме номера версии.
+- The phone app uses its first library, JSch, for SSH; the APK grows to about 0.8 MB. / В приложении появилась первая библиотека, JSch для SSH; APK вырос примерно до 0,8 МБ.
+
 ## [0.2.1] - 2026-11-28
 
 ### Fixed

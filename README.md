@@ -44,6 +44,7 @@ scrcpy already shows an Android screen on a PC with very little lag and lets you
 - Remote control (TapMirror 0.2+): pair the phone with the PC once, then the **PC** tab is a touchpad and keyboard with shortcut keys, lock, sleep, restart and shut down, a window manager (switch to, minimize, close or end any window), quick apps you choose on the PC, and Wake-on-LAN. Everything is encrypted with a key only the two devices know.
 - **Screen mode** on the PC tab: the PC screen (any monitor) on the phone, controlled like the touchpad, with a remote for keyboard and mouse buttons, a cursor-only mode, pinch to zoom the picture and a full-screen view. Encrypted, and it runs only while you look at it.
 - The **Media** tab shows what plays on the PC (Spotify, browsers, YouTube, the Media Player and other apps that show in the Windows media overlay) with the cover, a seek bar, play/pause, next/previous, jumps of 5, 10, 15 or 30 seconds and PC volume. It asks the PC only while the tab is open.
+- **Turning the PC on** from the PC tab or a Quick Settings tile: Wake-on-LAN on the home network, and through the home router over SSH from any network (mobile data too). A second tile shuts the PC down.
 - "Send to PC" in Android's share menu: a link opens in the PC's browser, text goes to its clipboard.
 - English and Russian.
 
@@ -218,6 +219,8 @@ Contributions are welcome; [CONTRIBUTING.md](CONTRIBUTING.md) explains how.
 ## Credits
 
 All the mirroring is done by [scrcpy](https://github.com/Genymobile/scrcpy) by Genymobile and Romain Vimont (Apache License 2.0). TapMirror only starts it at the right moment and is not affiliated with Genymobile.
+
+Turning the PC on through the home router (SSH + ether-wake), the router key check and the encrypted storage of its password come from [limcore-wol](https://github.com/l-limon-l/limcore-wol) by limon, who offered it for TapMirror. SSH is done with [JSch](https://github.com/mwiede/jsch) (BSD license).
 
 ## License
 

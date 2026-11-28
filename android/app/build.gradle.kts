@@ -22,8 +22,8 @@ android {
         applicationId = "io.github.yany1944.tapmirror"
         minSdk = 30
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.2.1"
+        versionCode = 6
+        versionName = "0.3.0"
     }
 
     signingConfigs {
@@ -48,4 +48,9 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+}
+
+dependencies {
+    // SSH to the home router, to wake the PC from any network (Wake-on-LAN through ether-wake)
+    implementation("com.github.mwiede:jsch:2.28.4")
 }

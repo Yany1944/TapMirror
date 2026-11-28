@@ -55,6 +55,7 @@ public class MainActivity extends Activity {
     private Prefs p;
     private Remote remote;
     private ControlPage control;
+    private WakeSettings wakeSettings;
     private MediaPage media;
     private int tab;
     private int link = LINK_NO_PC;
@@ -176,6 +177,7 @@ public class MainActivity extends Activity {
         } catch (PackageManager.NameNotFoundException ignored) {
         }
 
+        wakeSettings = new WakeSettings(this, findViewById(R.id.pageSettings));
         control = new ControlPage(this, findViewById(R.id.pageControl));
         // the keyboard open: hide the tabs to leave room for the touchpad above it
         View rootView = findViewById(R.id.root);
@@ -378,17 +380,17 @@ public class MainActivity extends Activity {
                 break;
             default:
                 Ui.connectCard(card, R.drawable.ic_wifi_off, getString(R.string.conn_offline, name), getString(R.string.conn_offline_body),
-                        getString(R.string.conn_retry), v -> checkLink(), remote.canWake(), v -> wake());
+                        getString(R.string.conn_retry), v -> checkLink(), Waker.canWake(p), v -> wake());
         }
     }
 
     private void wake() {
+        Toast.makeText(this, R.string.wake_sending, Toast.LENGTH_SHORT).show();
         new Thread(() -> {
-            boolean sent = remote.wake();
+            Waker.Result r = Waker.wake(this);
             runOnUiThread(() -> {
-                Toast.makeText(this, sent ? getString(R.string.wake_sent, remote.name()) : getString(R.string.wake_failed),
-                        Toast.LENGTH_LONG).show();
-                if (sent) {
+                Toast.makeText(this, Waker.message(this, r, remote.name()), Toast.LENGTH_LONG).show();
+                if (Waker.sent(r)) {
                     // a PC needs a while to wake up and join the network
                     handler.postDelayed(this::checkLink, 6000);
                     handler.postDelayed(this::checkLink, 15000);
@@ -524,6 +526,7 @@ public class MainActivity extends Activity {
         ((Button) findViewById(R.id.btnNotif)).setText(notif ? R.string.notif_turn_off : R.string.notif_turn_on);
         refreshPairCard();
         control.applySettings();
+        if (wakeSettings != null) wakeSettings.render(); // the PC may have reported its MAC since
     }
 
     private void mark(int id, boolean ok, String text) {
