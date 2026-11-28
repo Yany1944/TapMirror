@@ -333,7 +333,7 @@ namespace TapMirror
         {
             string ip = s.Phone.Address.ToString();
             string serial = null;
-            string error = null;
+            string error = null, code = "";
             bool serverWasRunning = Tools.AdbServerRunning();
             Log.Write("session for " + s.Name + " " + ip + " adb port " + s.AdbPort);
             try
@@ -349,7 +349,17 @@ namespace TapMirror
                 serial = ip + ":" + port;
                 string output;
                 if (s.Replaced || s.StopRequested) return;
-                if (!Tools.Connect(serial, out output)) throw new Exception("adb couldn't connect: " + output);
+                bool rejected;
+                bool connected = Tools.Connect(serial, out output, out rejected);
+                if (!connected && rejected && s.AdbPort == 0)
+                {
+                    Log.Write("adb key rejected by " + serial + ": " + output);
+                    code = "pair";
+                    ui.Post(_ => SetupForm.ShowPairing(ip), null);
+                    throw new Exception("the phone doesn't accept this PC's adb key. Pair them once: on the phone, Wireless debugging → " +
+                        "\"Pair device with pairing code\", and type the code in the TapMirror window on the PC.");
+                }
+                if (!connected) throw new Exception("adb couldn't connect: " + output);
                 if (s.Replaced || s.StopRequested) return;
                 error = RunScrcpy(s, serial);
             }
@@ -363,7 +373,7 @@ namespace TapMirror
                 {
                     for (int i = 0; i < 3; i++)
                     {
-                        Send(s.Via, s.Phone, "ENDED", "tap", s.Tap, "reason", error == null ? "closed" : "error", "msg", error ?? "");
+                        Send(s.Via, s.Phone, "ENDED", "tap", s.Tap, "reason", error == null ? "closed" : "error", "msg", error ?? "", "code", code);
                         Thread.Sleep(100);
                     }
                 }

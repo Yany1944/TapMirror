@@ -103,16 +103,53 @@ namespace TapMirror
             }
         }
 
+        /// <summary>
+        /// Address of the "Pair device with pairing code" dialog open on a phone, found over mDNS, or null.
+        /// Without an ip, only if exactly one phone shows the dialog.
+        /// </summary>
+        public static string FindPairing(string ip)
+        {
+            var found = new List<string>();
+            foreach (string line in Adb("mdns services", 5000).Split('\n'))
+            {
+                if (!line.Contains("_adb-tls-pairing._tcp")) continue;
+                var m = Regex.Match(line, @"(\d+(?:\.\d+){3}):\d+");
+                if (m.Success && (ip == null || m.Groups[1].Value == ip) && !found.Contains(m.Value)) found.Add(m.Value);
+            }
+            return found.Count == 1 ? found[0] : null;
+        }
+
         public static bool Connect(string serial, out string output)
         {
+            bool rejected;
+            return Connect(serial, out output, out rejected);
+        }
+
+        /// <summary>
+        /// rejected: the phone answers but doesn't accept this PC's adb key (never paired, or a new key
+        /// after reinstalling Windows). adb has no message of its own for that: it says "failed to connect
+        /// to" at once, while a silent phone takes 10 s and a closed port says "cannot connect to".
+        /// </summary>
+        public static bool Connect(string serial, out string output, out bool rejected)
+        {
+            rejected = false;
+            int fast = 0;
             output = "";
             Adb("disconnect " + serial, 3000);
             for (int i = 0; i < 6; i++)
             {
                 if (i > 0) Thread.Sleep(700);
+                var sw = Stopwatch.StartNew();
                 output = Adb("connect " + serial, 6000).Trim();
-                if (output.Contains("connected to") && !output.Contains("failed")) return true;
+                if (output.Contains("connected to") && !output.Contains("failed"))
+                {
+                    // "already connected" also covers an earlier attempt that is still hanging
+                    if (!output.Contains("already") || Adb("-s " + serial + " get-state", 3000).Trim() == "device") return true;
+                    output = "no answer from " + serial;
+                }
+                fast = output.Contains("failed to connect to") && sw.ElapsedMilliseconds < 4000 ? fast + 1 : 0;
             }
+            rejected = fast >= 3; // adbd just starting can fail once or twice
             return false;
         }
 

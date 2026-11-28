@@ -28,6 +28,7 @@
     <string name="err_pc_lost">Связь с %1$s потеряна.</string>
     <string name="err_denied">%1$s заблокировал этот телефон. Разблокируйте его в меню TapMirror на ПК.</string>
     <string name="err_approval_timeout">Телефон не подтвердили на ПК.</string>
+    <string name="err_adb_pair">%1$s не сопряжён для отладки по Wi-Fi. Откройте Параметры разработчика → Отладка по Wi-Fi → подключение с помощью кода и введите код в окне TapMirror на ПК.</string>
     <string name="err_pc_failed">ПК не смог начать трансляцию: %1$s</string>
 
     <string name="update_available">Доступна версия TapMirror %1$s (у вас %2$s)</string>

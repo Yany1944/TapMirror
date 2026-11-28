@@ -31,6 +31,7 @@
     <string name="err_pc_lost">Lost connection to %1$s.</string>
     <string name="err_denied">%1$s blocked this phone. Unblock it in the TapMirror menu on the PC.</string>
     <string name="err_approval_timeout">Nobody confirmed the phone on the PC.</string>
+    <string name="err_adb_pair">%1$s isn\'t paired for Wireless debugging. Open Developer options → Wireless debugging → \"Pair device with pairing code\" and type the code in the TapMirror window on the PC.</string>
     <string name="err_pc_failed">The PC couldn\'t start mirroring: %1$s</string>
 
     <!-- updates -->

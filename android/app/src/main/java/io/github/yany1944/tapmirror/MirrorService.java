@@ -186,6 +186,7 @@ public class MirrorService extends Service {
                     break;
                 case "ENDED":
                     if ("error".equals(m.get("reason"))) {
+                        if ("pair".equals(m.get("code"))) throw new Exception(getString(R.string.err_adb_pair, pc.name));
                         throw new Exception(getString(R.string.err_pc_failed, m.get("msg")));
                     }
                     return;

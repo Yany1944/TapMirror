@@ -6,6 +6,13 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-11-29
+
+### Fixed
+
+- When the phone doesn't accept the PC's adb key (never paired, or Windows was reinstalled), mirroring without root failed with only "adb couldn't connect: failed to connect to …". Now the phone explains it, and the PC opens the pairing window, where the code alone is enough: the address is found by itself. / Если телефон не принимает ключ adb этого ПК (не было сопряжения или Windows переустановлена), трансляция без root завершалась лишь сообщением «adb couldn't connect: failed to connect to …». Теперь телефон объясняет причину, а ПК открывает окно сопряжения, где достаточно ввести код: адрес находится сам.
+- The PC could take a phone that had stopped answering for a connected one, because adb says "already connected" for an attempt that is still hanging. / ПК мог счесть подключённым телефон, который перестал отвечать: adb пишет «already connected» и для зависшей попытки.
+
 ## [0.3.1] - 2026-11-28
 
 ### Changed

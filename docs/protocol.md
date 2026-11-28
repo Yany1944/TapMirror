@@ -19,7 +19,7 @@ Values are URL-encoded (`+` or `%20` for a space). Unknown keys are ignored, so 
 | PC → phone | `ACCEPT` | `tap` | Allowed; the PC is connecting. |
 | PC → phone | `DENY` | `tap` | This phone is blocked on the PC. |
 | PC → phone | `RUNNING` | `tap` | The scrcpy window is open. |
-| PC → phone | `ENDED` | `tap`, `reason` (`closed`/`error`), `msg` | The session is over. Sent 3 times. |
+| PC → phone | `ENDED` | `tap`, `reason` (`closed`/`error`), `msg`, `code` (`pair`: the phone rejected this PC's adb key) | The session is over. Sent 3 times. |
 | phone → PC | `PING` | `tap` | Every 3 s while a session runs. |
 | PC → phone | `PONG` | `tap`, `state` (`connecting`/`running`/`none`) | `none` means the PC has no such session. |
 | phone → PC | `STOP` | `tap` | The user stopped from the phone. |

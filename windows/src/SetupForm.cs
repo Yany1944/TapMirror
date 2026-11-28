@@ -18,6 +18,20 @@ namespace TapMirror
         readonly TextBox logBox, addrBox, codeBox;
         readonly Button usbButton, pairButton;
 
+        string phoneIp; // the phone to pair, when a failed session opened this window
+
+        /// <summary>For a phone that has the permission but doesn't accept this PC's adb key. UI thread.</summary>
+        public static void ShowPairing(string ip)
+        {
+            bool wasOpen = open != null;
+            ShowOnce();
+            open.phoneIp = ip;
+            if (wasOpen) return; // don't wipe what the user is doing there
+            open.Say("The phone " + ip + " doesn't accept this PC's adb key (never paired, or Windows was reinstalled).");
+            open.Say("Use option B: open the pairing dialog on the phone, type only the code, and click the button.");
+            open.codeBox.Select();
+        }
+
         public static void ShowOnce()
         {
             if (open != null) { open.Activate(); return; }
@@ -66,7 +80,8 @@ namespace TapMirror
             layout.Controls.Add(Text_(
                 "1. Phone and PC on the same Wi-Fi.\n" +
                 "2. On the phone: Developer options → Wireless debugging → turn on → \"Pair device with pairing code\".\n" +
-                "3. Type the IP address & port and the code the phone shows, then click the button."));
+                "3. Type the code the phone shows and click the button. The address is found by itself;\n" +
+                "    type it only if that fails."));
             var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
             row.Controls.Add(new Label { Text = "IP address & port", AutoSize = true, Anchor = AnchorStyles.Left });
             addrBox = new TextBox { Width = 170 };
@@ -153,6 +168,20 @@ namespace TapMirror
         {
             string addr = (string)Invoke(new Func<string>(() => addrBox.Text.Trim()));
             string code = (string)Invoke(new Func<string>(() => codeBox.Text.Trim()));
+            if (addr == "" && Regex.IsMatch(code, @"^\d{6}$"))
+            {
+                Say("Looking for the pairing dialog on the network…");
+                for (int i = 0; i < 8 && addr == ""; i++)
+                {
+                    if (i > 0) Thread.Sleep(700);
+                    addr = Tools.FindPairing(phoneIp) ?? "";
+                }
+                if (addr == "")
+                {
+                    Say("Not found. Keep the pairing dialog open on the phone, or type the address it shows.");
+                    return;
+                }
+            }
             if (!Regex.IsMatch(addr, @"^[\d.]+:\d+$") || !Regex.IsMatch(code, @"^\d{6}$"))
             {
                 Say("Type the address as shown on the phone (like 192.168.1.20:37099) and the 6-digit code.");
