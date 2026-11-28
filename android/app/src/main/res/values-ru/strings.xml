@@ -170,11 +170,13 @@
     <string name="pair_status_no">Нет сопряжения с %1$s</string>
     <string name="pair_dialog_title">Сопряжение с %1$s</string>
     <string name="pair_waiting">Ждём ответа от %1$s…</string>
-    <string name="pair_code">Если %1$s показывает тот же код, нажмите там «Да»:\n\n%2$s</string>
+    <string name="pair_many">Слишком много попыток сопряжения. Подождите 10 минут.</string>
+    <string name="pair_match">Код совпал</string>
+    <string name="pair_code">Только если %1$s показывает тот же код: нажмите здесь «Код совпал», а там «Да». Если коды разные, отмените.\n\n%2$s</string>
     <string name="pair_ok">Сопряжён с %1$s</string>
     <string name="pair_failed">Сопряжение не удалось</string>
     <string name="pair_refused">ПК отклонил сопряжение.</string>
-    <string name="pair_timeout">ПК не ответил. Запущен ли на нём TapMirror 0.2 или новее?</string>
+    <string name="pair_timeout">ПК не ответил, или код не подтвердили. Нужна версия 0.4 или новее на телефоне и на ПК.</string>
     <string name="pair_lost">%1$s забыл этот телефон. Выполните сопряжение заново.</string>
 
     <!-- вкладка ПК -->
@@ -251,6 +253,11 @@
     <!-- настройки управления -->
     <string name="ctl_settings">ПК и медиа</string>
     <string name="set_seek">Шаг перемотки</string>
+    <string name="set_scr_res">Экран ПК: разрешение</string>
+    <string name="set_scr_fps">Экран ПК: кадров в секунду</string>
+    <string name="scr_res_auto">Авто</string>
+    <string name="scr_res_full">Как на ПК</string>
+    <string name="scr_hint_set">Чем выше разрешение и частота, тем больше нагрузка на Wi-Fi, телефон и ПК. Частота - верхний предел: если сеть не успевает, кадров будет меньше.</string>
     <string name="set_speed">Скорость тачпада</string>
     <string name="set_natural">Естественная прокрутка</string>
     <string name="set_nav_swipe">Два пальца вбок: назад / вперёд</string>

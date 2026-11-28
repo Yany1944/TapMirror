@@ -53,7 +53,18 @@ namespace TapMirror
             catch (CryptographicException) { return null; }
         }
 
-        /// <summary>The code both screens show. Equal codes mean nobody sits between phone and PC.</summary>
+        /// <summary>What the phone sends first: binds it to its key before it sees the PC's (see docs/protocol.md).</summary>
+        public static string Commit(byte[] phonePub, byte[] nonce)
+        {
+            byte[] label = Encoding.ASCII.GetBytes("TapMirror commit");
+            var all = new byte[label.Length + phonePub.Length + nonce.Length];
+            Buffer.BlockCopy(label, 0, all, 0, label.Length);
+            Buffer.BlockCopy(phonePub, 0, all, label.Length, phonePub.Length);
+            Buffer.BlockCopy(nonce, 0, all, label.Length + phonePub.Length, nonce.Length);
+            using (var sha = SHA256.Create()) return B64(sha.ComputeHash(all));
+        }
+
+        /// <summary>The code both screens show. It only means something because the phone committed to its key first.</summary>
         public static string Code(byte[] phonePub, byte[] pcPub)
         {
             using (var sha = SHA256.Create())

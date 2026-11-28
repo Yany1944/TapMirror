@@ -6,6 +6,22 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-29
+
+**Update both apps**: pairing needs 0.4.0 on the phone and on the PC. Existing pairings keep working. / **Обновите оба приложения**: для сопряжения нужна версия 0.4.0 на телефоне и на ПК. Уже выполненные сопряжения работают.
+
+### Security
+
+- The pairing code could be forged by someone who intercepts traffic on the network during pairing. Now the phone commits to its key before it sees the PC's, the code is confirmed on both screens, and attempts are limited. If you paired on a network you don't trust, remove the phone (tray menu → Phones) and pair again. / Код сопряжения мог подделать тот, кто перехватывает трафик в сети во время сопряжения. Теперь телефон фиксирует свой ключ до того, как увидит ключ ПК, код подтверждается на обоих экранах, а число попыток ограничено. Если вы сопрягали в сети, которой не доверяете, удалите телефон (меню в трее → Phones) и выполните сопряжение заново.
+
+### Added
+
+- Screen mode: resolution (from 854 × 480 to the PC's own) and frame rate (15, 30, 60 or 90) in Settings. Meanwhile the phone's display switches to a fitting refresh rate. / Режим экрана: разрешение (от 854 × 480 до родного) и частота кадров (15, 30, 60 или 90) в настройках. На это время экран телефона переключается на подходящую частоту обновления.
+
+### Changed
+
+- The PC screen is captured through the GPU (DXGI Desktop Duplication) and scaled by our own code, so the PC can deliver 60 frames per second and more instead of about 20 (measured on one PC: 90 at 720p, about 70 at 1080p, about 60 at 1440p). What arrives depends on the Wi-Fi and the phone; that isn't measured yet. Where that can't work, the old way is used. / Экран ПК захватывается через видеокарту (DXGI Desktop Duplication) и уменьшается собственным кодом, поэтому ПК успевает 60 и больше кадров в секунду вместо примерно 20 (измерено на одном ПК: 90 при 720p, около 70 при 1080p, около 60 при 1440p). Сколько дойдёт, зависит от Wi-Fi и телефона; это пока не измерено. Где это не работает, используется прежний способ.
+
 ## [0.3.2] - 2026-11-29
 
 ### Fixed

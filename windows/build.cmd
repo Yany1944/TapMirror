@@ -5,7 +5,7 @@ setlocal
 cd /d "%~dp0"
 set FW=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319
 if not exist bin mkdir bin
-"%FW%\csc.exe" /nologo /target:winexe /optimize+ /out:bin\TapMirror.exe ^
+"%FW%\csc.exe" /nologo /target:winexe /optimize+ /unsafe /out:bin\TapMirror.exe ^
   /win32icon:TapMirror.ico /win32manifest:app.manifest /resource:TapMirror.ico,TapMirror.ico ^
   /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll ^
   /r:"%FW%\System.Runtime.dll" ^

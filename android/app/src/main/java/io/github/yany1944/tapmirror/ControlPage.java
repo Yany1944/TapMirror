@@ -55,7 +55,8 @@ final class ControlPage {
                 || !a.isResumedNow() || a.linkState() != MainActivity.LINK_ONLINE) return;
         screenState.setText(R.string.scr_connecting);
         screenState.setVisibility(View.VISIBLE);
-        client.start(1280, p.screenMonitor(), new ScreenClient.Listener() {
+        ScreenClient.matchRefresh(a, p.screenFps());
+        client.start(p.screenWidth(1280), p.screenFps(), p.screenMonitor(), new ScreenClient.Listener() {
             @Override
             public void monitors(String[] labels, boolean[] main, int shown) {
                 panel.setMonitors(labels, main, shown);
@@ -76,6 +77,7 @@ final class ControlPage {
             @Override
             public void state(String error) {
                 if (error == null) return;
+                ScreenClient.matchRefresh(a, 0);
                 screen.clear();
                 screenState.setText(error);
                 screenState.setVisibility(View.VISIBLE);
@@ -85,6 +87,7 @@ final class ControlPage {
 
     private void stopScreen() {
         client.stop();
+        ScreenClient.matchRefresh(a, 0);
     }
 
     // label, key, modifiers

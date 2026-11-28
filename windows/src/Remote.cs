@@ -33,7 +33,9 @@ namespace TapMirror
 
         class PendingPair
         {
-            public string Id, Name, PhonePub;
+            public string Id, Name, Commit;
+            public bool Revealed; // the phone showed the key it committed to, and the question is open
+            public DateTime Started;
             public Crypto.Pairing Pairing;
             public byte[] Secret;
             public string Code;
@@ -49,6 +51,11 @@ namespace TapMirror
         // request, and gets the same answer again instead of a new question on the PC
         static readonly Dictionary<string, PendingPair> answered = new Dictionary<string, PendingPair>();
         static readonly Dictionary<string, DateTime> answeredAt = new Dictionary<string, DateTime>();
+        // When pairings started. An attacker who already showed the phone a code could start pairing after
+        // pairing here until ours gives the same one; with 5 tries in 10 minutes that's 1 in 200 000.
+        static readonly Queue<DateTime> pairStarts = new Queue<DateTime>();
+        const int MaxPairStarts = 5;
+        static bool oldPhoneWarned;
         static readonly BlockingCollection<Msg> queue = new BlockingCollection<Msg>(256);
         static SynchronizationContext ui;
 
@@ -98,44 +105,93 @@ namespace TapMirror
 
         public static void OnPair(Msg m)
         {
-            string id = m["id"], pubText = m["pub"], name = m["name"] == "" ? "Phone" : m["name"];
-            if (id == "" || pubText == "") return;
+            string id = m["id"], commit = m["c"], name = m["name"] == "" ? "Phone" : m["name"];
+            if (id == "") return;
             if (Config.Blocked.ContainsKey(id)) { Server.Send(m.Via, m.From, "PAIRNO", "id", id); return; }
+            if (commit.Length != 43)
+            {
+                // up to 0.3.2 the phone sent its key at once, and then the code could be forged
+                Server.Send(m.Via, m.From, "PAIRNO", "id", id);
+                if (!oldPhoneWarned) Tray.Balloon("Update the TapMirror app on the phone to pair: older versions pair in an unsafe way.", ToolTipIcon.Warning);
+                oldPhoneWarned = true;
+                return;
+            }
 
             PendingPair p, done;
             DateTime at;
-            if (answered.TryGetValue(id, out done) && done.PhonePub == pubText
+            if (answered.TryGetValue(id, out done) && done.Commit == commit
                 && answeredAt.TryGetValue(id, out at) && (DateTime.UtcNow - at).TotalMinutes < 2)
             {
-                done.From = m.From;
-                done.Via = m.Via;
-                Server.Send(m.Via, m.From, "PAIRKEY", "pc", Config.PcId, "pub", Crypto.B64(done.Pairing.Pub));
-                if (Config.HasKey(id)) SendPairOk(done);
-                else Server.Send(m.Via, m.From, "PAIRNO", "id", id);
+                Answer(done, m);
                 return;
             }
-            if (pairing.TryGetValue(id, out p) && p.PhonePub == pubText)
+            if (pairing.TryGetValue(id, out p) && p.Commit == commit)
             {
                 // the phone repeats its request until it sees our key
                 p.From = m.From;
                 p.Via = m.Via;
-                Server.Send(m.Via, m.From, "PAIRKEY", "pc", Config.PcId, "pub", Crypto.B64(p.Pairing.Pub));
+                Server.Send(m.Via, m.From, "PAIRKEY", "pc", Config.PcId, "c", commit, "pub", Crypto.B64(p.Pairing.Pub));
                 return;
             }
-            if (p != null) return; // a different key while the question is open: ignore until it is answered
-
-            byte[] phonePub = Crypto.UnB64(pubText);
-            var pair = Crypto.NewPairing();
-            byte[] secret = Crypto.Secret(pair, phonePub);
-            if (secret == null) return;
-            p = new PendingPair
+            // one pairing at a time, whoever asks
+            foreach (var other in new List<PendingPair>(pairing.Values))
             {
-                Id = id, Name = name, PhonePub = pubText, Pairing = pair, Secret = secret,
-                Code = Crypto.Code(phonePub, pair.Pub), From = m.From, Via = m.Via,
-            };
+                // the same phone may start over (cancelled before its key came)
+                if (other.Revealed || other.Id != id && (DateTime.UtcNow - other.Started).TotalSeconds < 20) return;
+                pairing.Remove(other.Id);
+            }
+            while (pairStarts.Count > 0 && (DateTime.UtcNow - pairStarts.Peek()).TotalMinutes > 10) pairStarts.Dequeue();
+            if (pairStarts.Count >= MaxPairStarts)
+            {
+                Log.Write("too many pairing attempts, refused " + m.From.Address);
+                Server.Send(m.Via, m.From, "PAIRNO", "id", id, "why", "many");
+                return;
+            }
+            pairStarts.Enqueue(DateTime.UtcNow);
+
+            p = new PendingPair { Id = id, Name = name, Commit = commit, Pairing = Crypto.NewPairing(), Started = DateTime.UtcNow, From = m.From, Via = m.Via };
             pairing[id] = p;
-            Server.Send(m.Via, m.From, "PAIRKEY", "pc", Config.PcId, "pub", Crypto.B64(pair.Pub));
+            Server.Send(m.Via, m.From, "PAIRKEY", "pc", Config.PcId, "c", commit, "pub", Crypto.B64(p.Pairing.Pub));
             Log.Write("pairing request from " + name + " (" + m.From.Address + ")");
+        }
+
+        /// <summary>The answer already given, again: the phone missed it.</summary>
+        static void Answer(PendingPair done, Msg m)
+        {
+            done.From = m.From;
+            done.Via = m.Via;
+            string key;
+            lock (Config.Keys) Config.Keys.TryGetValue(done.Id, out key);
+            if (done.Secret != null && key == Crypto.B64(done.Secret)) SendPairOk(done);
+            else Server.Send(m.Via, m.From, "PAIRNO", "id", done.Id, "c", done.Commit);
+        }
+
+        /// <summary>PAIRPUB: the phone shows the key it committed to. Only now there is a code to compare.</summary>
+        public static void OnPairPub(Msg m)
+        {
+            string id = m["id"];
+            byte[] pub = Crypto.UnB64(m["pub"]), nonce = Crypto.UnB64(m["n"]);
+            if (pub == null || pub.Length != 64 || nonce == null || nonce.Length != 32) return;
+            string commit = Crypto.Commit(pub, nonce);
+            PendingPair p;
+            if (!pairing.TryGetValue(id, out p))
+            {
+                PendingPair done;
+                DateTime at;
+                if (answered.TryGetValue(id, out done) && done.Commit == commit
+                    && answeredAt.TryGetValue(id, out at) && (DateTime.UtcNow - at).TotalMinutes < 2) Answer(done, m);
+                return;
+            }
+            if (p.Commit != commit) return; // not the key it committed to
+            p.From = m.From;
+            p.Via = m.Via;
+            if (p.Revealed) return;
+            byte[] secret = Crypto.Secret(p.Pairing, pub);
+            if (secret == null) return;
+            p.Secret = secret;
+            p.Code = Crypto.Code(pub, p.Pairing.Pub);
+            p.Revealed = true;
+            string name = p.Name;
 
             string code = p.Code.Substring(0, 3) + " " + p.Code.Substring(3);
             var t = new Thread(() =>
@@ -143,9 +199,10 @@ namespace TapMirror
                 var r = MessageBox.Show(
                     "The phone \"" + name + "\" (" + m.From.Address + ") wants to control this PC: mouse, keyboard, media, " +
                     "clipboard, quick apps, sleep and shut down.\n\n" +
-                    "Check that the phone shows the same code:\n\n" +
+                    "Only if the phone shows the same code:\n\n" +
                     "        " + code + "\n\n" +
-                    "Yes: pair (it can also mirror without asking).   No: don't pair.",
+                    "Yes: the codes are the same, pair (it can also mirror without asking).\n" +
+                    "No: the codes differ, or it wasn't you.",
                     "TapMirror: pair a phone", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
                     MessageBoxDefaultButton.Button2, MessageBoxOptions.DefaultDesktopOnly);
                 ui.Post(_ => Paired(id, r == DialogResult.Yes), null);
@@ -165,10 +222,10 @@ namespace TapMirror
             if (!yes)
             {
                 Log.Write("pairing refused for " + p.Name);
-                for (int i = 0; i < 3; i++) Server.Send(p.Via, p.From, "PAIRNO", "id", id);
+                for (int i = 0; i < 3; i++) Server.Send(p.Via, p.From, "PAIRNO", "id", id, "c", p.Commit);
                 return;
             }
-            Config.Keys[id] = Crypto.B64(p.Secret);
+            lock (Config.Keys) Config.Keys[id] = Crypto.B64(p.Secret);
             Config.Allowed[id] = p.Name;
             Config.Blocked.Remove(id);
             Config.Save();
@@ -276,7 +333,7 @@ namespace TapMirror
             {
                 // the screen picture: a one-time token for the TCP connection that carries it
                 case "SCREEN":
-                    return ScreenStream.Offer(ph.Keys, Int(c, "w", 480, 1920), Int(c, "m", -1, 16));
+                    return ScreenStream.Offer(ph.Keys, Int(c, "w", 480, 3840), Int(c, "m", -1, 16), c["f"] == "" ? 30 : Int(c, "f", 1, 90));
                 case "MOVETO": Input.MoveTo(Int(c, "x", 0, 10000), Int(c, "y", 0, 10000)); return null;
 
                 case "PING":

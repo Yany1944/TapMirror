@@ -189,6 +189,8 @@ namespace TapMirror
                     Remote.Enqueue(m); // its own thread: mouse moves must not wait behind the UI
                 else if (m.Type == "PAIR")
                     ui.Post(_ => Remote.OnPair(m), null);
+                else if (m.Type == "PAIRPUB")
+                    ui.Post(_ => Remote.OnPairPub(m), null);
                 else
                     ui.Post(_ => Handle(m), null);
             }

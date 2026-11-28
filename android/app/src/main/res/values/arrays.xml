@@ -91,6 +91,29 @@
         <item>30</item>
     </string-array>
 
+    <string-array name="scr_res_entries">
+        <item>@string/scr_res_auto</item>
+        <item>854 × 480</item>
+        <item>1280 × 720</item>
+        <item>1600 × 900</item>
+        <item>1920 × 1080</item>
+        <item>@string/scr_res_full</item>
+    </string-array>
+    <string-array name="scr_res_values" translatable="false">
+        <item>0</item>
+        <item>854</item>
+        <item>1280</item>
+        <item>1600</item>
+        <item>1920</item>
+        <item>3840</item>
+    </string-array>
+    <string-array name="scr_fps_values" translatable="false">
+        <item>15</item>
+        <item>30</item>
+        <item>60</item>
+        <item>90</item>
+    </string-array>
+
     <string-array name="speed_entries">
         <item>@string/speed_slow</item>
         <item>@string/speed_normal</item>

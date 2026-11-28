@@ -59,6 +59,7 @@ final class Remote {
 
     // pairing in progress
     private volatile KeyPair pairKey;
+    private volatile String pairCommit;
     private volatile Crypto.Keys pairKeys;
     private volatile PairListener pairListener;
     private volatile boolean pairDone;
@@ -185,9 +186,12 @@ final class Remote {
                 break;
             case "PAIRNO": {
                 PairListener l = pairListener;
+                // "c": which attempt it answers; a No to a cancelled one doesn't end this one
+                if (!m.get("c").isEmpty() && !m.get("c").equals(pairCommit)) break;
                 if (l != null && !pairDone) {
                     pairDone = true;
-                    main.post(() -> l.done(false, app.getString(R.string.pair_refused)));
+                    boolean many = "many".equals(m.get("why"));
+                    main.post(() -> l.done(false, app.getString(many ? R.string.pair_many : R.string.pair_refused)));
                 }
                 break;
             }
@@ -349,30 +353,50 @@ final class Remote {
 
     /** Pairs with the chosen PC. The listener hears on the main thread: first the code, then the result. */
     void pair(PairListener l) {
+        pairKey = null; // the last attempt's key may be known by now: it must not answer for this one
+        pairCommit = null;
         pairListener = l;
         pairDone = false;
         pairKeys = null;
+        pairOk = null;
+        pairConfirmed = false;
         pendingSecret = null;
         pool.execute(() -> {
             try {
-                pairKey = Crypto.newPair();
-                byte[] mine = Crypto.raw(pairKey.getPublic());
-                byte[] req = Net.Msg.build("PAIR", "id", p.phoneId(), "name", android.os.Build.MODEL, "pub", Crypto.b64(mine));
+                KeyPair kp = Crypto.newPair();
+                byte[] mine = Crypto.raw(kp.getPublic());
+                byte[] nonce = new byte[32];
+                new java.security.SecureRandom().nextBytes(nonce);
+                // first only a commitment; our key goes out once the PC has shown its own, so nobody
+                // in between can look for a key that gives the same code
+                String commit = Crypto.commit(mine, nonce);
+                byte[] req = Net.Msg.build("PAIR", "id", p.phoneId(), "name", android.os.Build.MODEL, "v", "2",
+                        "c", commit);
+                byte[] reveal = Net.Msg.build("PAIRPUB", "id", p.phoneId(), "pub", Crypto.b64(mine), "n", Crypto.b64(nonce));
                 DatagramSocket s = socket();
                 InetSocketAddress to = pcAddr();
                 pairTo = to.getAddress();
                 pairPcId = null;
-                long end = System.currentTimeMillis() + 120_000;
-                while (!pairDone && System.currentTimeMillis() < end) {
+                if (pairListener != l) return; // cancelled, or a newer attempt
+                pairCommit = commit;
+                pairKey = kp;
+                long end = System.currentTimeMillis() + 120_000, revealed = 0;
+                while (!pairDone && pairListener == l && System.currentTimeMillis() < end) {
                     // repeat until the PC has our key; after that only its answer is missing
                     if (pairKeys == null) Net.send(s, to, req);
-                    Thread.sleep(pairKeys == null ? 1200 : 300);
+                    else if (pairOk == null && System.currentTimeMillis() - revealed > 1200) {
+                        revealed = System.currentTimeMillis();
+                        Net.send(s, to, reveal);
+                    }
+                    for (int i = 0; i < 12 && !pairDone && pairListener == l && pairKeys == null; i++) Thread.sleep(100);
+                    if (pairKeys != null) Thread.sleep(100);
                 }
-                if (!pairDone) {
+                if (!pairDone && pairListener == l) {
                     pairDone = true;
                     main.post(() -> l.done(false, app.getString(R.string.pair_timeout)));
                 }
             } catch (Exception e) {
+                if (pairListener != l) return;
                 pairDone = true;
                 String msg = e.getMessage() != null ? e.getMessage() : e.toString();
                 main.post(() -> l.done(false, msg));
@@ -390,6 +414,7 @@ final class Remote {
         if (l == null || pairDone || pairKeys != null || pairKey == null) return;
         // the PC we asked: by id, or by address if it has a new id (its settings were reset).
         // Safe either way: the user compares the code on both screens.
+        if (!m.get("c").equals(pairCommit)) return; // an answer to another attempt
         String pcId = m.get("pc");
         boolean fromIt = m.from != null && m.from.getAddress().equals(pairTo);
         if (pcId.isEmpty() || (!pcId.equals(p.pcId()) && !fromIt)) return;
@@ -410,9 +435,26 @@ final class Remote {
     private volatile InetAddress pairTo;
     private volatile String pairPcId; // the id in the PC's answer
 
+    private volatile Net.Msg pairOk;         // the PC said yes
+    private volatile boolean pairConfirmed;  // the user said here that the codes are the same
+
+    /** The user compared the codes. Without it a fake PC could say "paired" to the phone alone. */
+    void confirmPair() {
+        pairConfirmed = true;
+        finishPair();
+    }
+
     private void onPairOk(String pcId, Net.Msg in) {
+        if (pairDone || pendingSecret == null || !pcId.equals(pairPcId)) return;
+        pairOk = in;
+        finishPair();
+    }
+
+    private synchronized void finishPair() {
         PairListener l = pairListener;
-        if (l == null || pairDone || pendingSecret == null || !pcId.equals(pairPcId)) return;
+        Net.Msg in = pairOk;
+        if (l == null || pairDone || in == null || !pairConfirmed) return;
+        String pcId = pairPcId;
         pairDone = true;
         p.adoptPcId(pcId);
         p.sp.edit().putString("key_" + pcId, pendingSecret).apply();

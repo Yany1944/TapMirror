@@ -16,7 +16,7 @@ These are known and described in [docs/protocol.md](docs/protocol.md#security-no
 
 - The mirroring messages between the phone and the PC aren't encrypted or authenticated. Someone on the same network can see them and send their own. The worst known result is that your PC opens a scrcpy window connected to *their* device.
 - While a session runs, adb on the phone is reachable from the local network. adb still requires the PC's key to be allowed on the phone.
-- The 6-digit pairing code for remote control doesn't reliably stop an attacker who actively intercepts traffic during pairing. Pair only on a trusted network. A fix is planned.
+- Versions up to 0.3.2: the 6-digit pairing code doesn't stop an attacker who actively intercepts traffic during pairing. Fixed in 0.4.0. Someone on the network can keep a new phone from pairing (attempts are limited), but that gives them no access.
 - A paired phone can do anything the PC's user can, since it has the keyboard and mouse. Someone on the network can make a phone forget its pairing, but that gives them no access.
 
 If you find a way around these limits, or anything that gives access to the phone or the PC beyond them, please report it.
@@ -39,7 +39,7 @@ If you find a way around these limits, or anything that gives access to the phon
 
 - Сообщения трансляции между телефоном и компьютером не шифруются и не подписываются. Кто-то в той же сети может их видеть и отправлять свои. Худший известный результат: ваш компьютер откроет окно scrcpy, подключённое к *его* устройству.
 - Пока идёт сеанс, adb на телефоне доступен из локальной сети. При этом adb всё равно требует, чтобы ключ компьютера был разрешён на телефоне.
-- 6-значный код сопряжения для управления не защищает надёжно от того, кто активно перехватывает трафик во время сопряжения. Сопрягайте только в сети, которой доверяете. Исправление запланировано.
+- Версии до 0.3.2 включительно: 6-значный код сопряжения не защищает от того, кто активно перехватывает трафик во время сопряжения. Исправлено в 0.4.0. Кто-то в сети может помешать сопрячь новый телефон (число попыток ограничено), но доступа это не даёт.
 - Сопряжённый телефон может всё, что может пользователь компьютера: у него есть клавиатура и мышь. Кто-то в сети может заставить телефон забыть сопряжение, но доступа это не даёт.
 
 Если вы нашли способ обойти эти ограничения или получить доступ к телефону или компьютеру сверх них, сообщите об этом.

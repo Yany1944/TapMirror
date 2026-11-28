@@ -24,7 +24,7 @@ namespace TapMirror
         class Pending
         {
             public Crypto.Keys Keys;
-            public int Width, Monitor;
+            public int Width, Monitor, Fps;
             public DateTime Until;
         }
 
@@ -55,7 +55,7 @@ namespace TapMirror
         /// the list of monitors. The cursor moves to the chosen monitor if it is on another one, so the
         /// touchpad works on what the phone shows.
         /// </summary>
-        public static string[] Offer(Crypto.Keys keys, int width, int monitor)
+        public static string[] Offer(Crypto.Keys keys, int width, int monitor, int fps)
         {
             lock (pending)
             {
@@ -77,7 +77,7 @@ namespace TapMirror
                 string token = Crypto.RandomHex(16);
                 pending[token] = new Pending
                 {
-                    Keys = keys, Width = Math.Max(480, Math.Min(1920, width)), Monitor = monitor, Until = DateTime.UtcNow.AddSeconds(15),
+                    Keys = keys, Width = width, Fps = fps, Monitor = monitor, Until = DateTime.UtcNow.AddSeconds(15),
                 };
                 var mons = Monitors();
                 // -1 (no choice yet) or a monitor that's gone: the main one
@@ -166,37 +166,117 @@ namespace TapMirror
             stream.ReadTimeout = 10000; // the phone answers each frame; silence means it's gone
             byte[] last = null, now = null;
             var lastSent = DateTime.MinValue;
-            while (true)
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            double every = 1000.0 / Math.Max(1, p.Fps), due = 0;
+            Duplication dup = null;
+            DateTime retryDup = DateTime.MinValue;
+            int oldCx = -1, oldCy = -1;
+            IntPtr oldCursor = IntPtr.Zero;
+            int frames = 0;
+            double waited = 0; // for the phone and the network, ms
+            timeBeginPeriod(1); // Sleep is 15 ms coarse otherwise, too much for 60 frames a second
+            try
             {
-                byte[] frame;
-                int cx, cy;
-                using (var bmp = Capture(p.Width, p.Monitor, out cx, out cy))
-                using (var ms = new MemoryStream())
+                while (true)
                 {
-                    // nothing changed (the cursor is drawn in, so it counts): send nothing and look again
-                    // a little later. One frame every 3 s anyway, so the phone knows the PC is there.
-                    now = Pixels(bmp, now);
-                    if (last != null && now.Length == last.Length && memcmp(now, last, (UIntPtr)now.Length) == 0
-                        && (DateTime.UtcNow - lastSent).TotalSeconds < 3)
+                    double wait = due - clock.Elapsed.TotalMilliseconds;
+                    if (wait >= 1) Thread.Sleep((int)wait);
+                    Rectangle r = BoundsOf(p.Monitor); // read each frame: monitors can change while watching
+                    if (dup != null && dup.Bounds != r) { dup.Dispose(); dup = null; retryDup = DateTime.MinValue; }
+                    if (dup == null && DateTime.UtcNow > retryDup)
                     {
-                        Thread.Sleep(60);
-                        continue;
+                        dup = Duplication.Open(r);
+                        retryDup = DateTime.UtcNow.AddSeconds(2); // lock screen, remote session: GDI meanwhile
                     }
-                    var t = last; last = now; now = t; // keep this one to compare with the next
-                    lastSent = DateTime.UtcNow;
-                    // the cursor position first (0..10000 across the screen, 65535 = hidden),
-                    // so the phone can keep a zoomed picture on it; then the JPEG
-                    ms.WriteByte((byte)(cx >> 8)); ms.WriteByte((byte)cx);
-                    ms.WriteByte((byte)(cy >> 8)); ms.WriteByte((byte)cy);
-                    bmp.Save(ms, jpeg, ep);
-                    frame = Crypto.Seal(p.Keys, ms.ToArray());
+                    bool changed = true, keepAlive = (DateTime.UtcNow - lastSent).TotalSeconds >= 3;
+                    if (dup != null)
+                    {
+                        try
+                        {
+                            changed = dup.Next(dup.Have ? 0 : 200);
+                        }
+                        catch (Exception)
+                        {
+                            dup.Dispose(); // lost: mode change, lock screen, fullscreen game
+                            dup = null;
+                            retryDup = DateTime.UtcNow.AddMilliseconds(500); // GDI meanwhile, if it can
+                            due = clock.Elapsed.TotalMilliseconds + 100;
+                            continue;
+                        }
+                        if (!dup.Have) { dup.Dispose(); dup = null; }
+                        else
+                        {
+                            int px, py;
+                            IntPtr pc;
+                            CursorNow(r, out px, out py, out pc);
+                            if (!changed && px == oldCx && py == oldCy && pc == oldCursor && !keepAlive)
+                            {
+                                due = clock.Elapsed.TotalMilliseconds + Math.Min(every, 16);
+                                continue;
+                            }
+                            oldCx = px; oldCy = py; oldCursor = pc;
+                            last = null; // an older GDI picture says nothing about what the phone shows now
+                        }
+                    }
+                    byte[] frame;
+                    int cx, cy;
+                    using (var bmp = Capture(p.Width, r, dup, out cx, out cy))
+                    using (var ms = new MemoryStream())
+                    {
+                        if (dup == null)
+                        {
+                            // GDI doesn't say whether anything changed (the cursor is drawn in, so it counts)
+                            now = Pixels(bmp, now);
+                            if (last != null && now.Length == last.Length && memcmp(now, last, (UIntPtr)now.Length) == 0 && !keepAlive)
+                            {
+                                due = clock.Elapsed.TotalMilliseconds + 60;
+                                continue;
+                            }
+                            var t = last; last = now; now = t; // keep this one to compare with the next
+                        }
+                        // one frame every 3 s even when nothing changes, so the phone knows the PC is there
+                        lastSent = DateTime.UtcNow;
+                        // the cursor position first (0..10000 across the screen, 65535 = hidden),
+                        // so the phone can keep a zoomed picture on it; then the JPEG
+                        ms.WriteByte((byte)(cx >> 8)); ms.WriteByte((byte)cx);
+                        ms.WriteByte((byte)(cy >> 8)); ms.WriteByte((byte)cy);
+                        bmp.Save(ms, jpeg, ep);
+                        frame = Crypto.Seal(p.Keys, ms.ToArray());
+                    }
+                    // from the planned time, so the rate is kept; not if we are far behind
+                    due = Math.Max(due + every, clock.Elapsed.TotalMilliseconds - every);
+                    double sending = clock.Elapsed.TotalMilliseconds;
+                    var len = new byte[] { (byte)(frame.Length >> 24), (byte)(frame.Length >> 16), (byte)(frame.Length >> 8), (byte)frame.Length };
+                    stream.Write(len, 0, 4);
+                    stream.Write(frame, 0, frame.Length);
+                    // the phone has shown it and wants the next (or closed the connection)
+                    if (stream.Read(ack, 0, 1) <= 0) return;
+                    waited += clock.Elapsed.TotalMilliseconds - sending;
+                    frames++;
                 }
-                var len = new byte[] { (byte)(frame.Length >> 24), (byte)(frame.Length >> 16), (byte)(frame.Length >> 8), (byte)frame.Length };
-                stream.Write(len, 0, 4);
-                stream.Write(frame, 0, frame.Length);
-                // the phone has shown it and wants the next (or closed the connection)
-                if (stream.Read(ack, 0, 1) <= 0) return;
             }
+            finally
+            {
+                timeEndPeriod(1);
+                if (frames > 0)
+                    Log.Write("screen: " + frames + " frames, " + (frames / Math.Max(0.001, clock.Elapsed.TotalSeconds)).ToString("0.0") + " per second (asked for " +
+                              p.Fps + " at width " + p.Width + "), " + (waited / frames).ToString("0.0") + " ms each on the network and the phone");
+                if (dup != null) dup.Dispose();
+            }
+        }
+
+        [DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint ms);
+        [DllImport("winmm.dll")] static extern uint timeEndPeriod(uint ms);
+
+        static void CursorNow(Rectangle r, out int x, out int y, out IntPtr cursor)
+        {
+            x = y = -1;
+            cursor = IntPtr.Zero;
+            var ci = new CURSORINFO { cbSize = Marshal.SizeOf(typeof(CURSORINFO)) };
+            if (!GetCursorInfo(ref ci) || (ci.flags & 1) == 0 || !r.Contains(ci.pt.X, ci.pt.Y)) return;
+            x = ci.pt.X;
+            y = ci.pt.Y;
+            cursor = ci.hCursor;
         }
 
         [DllImport("msvcrt.dll", CallingConvention = CallingConvention.Cdecl)] static extern int memcmp(byte[] a, byte[] b, UIntPtr n);
@@ -237,15 +317,15 @@ namespace TapMirror
             return new Size(GetSystemMetrics(0 /* SM_CXSCREEN */), GetSystemMetrics(1 /* SM_CYSCREEN */));
         }
 
-        /// <summary>The main screen scaled to {@code width}, with the mouse cursor drawn on it.</summary>
-        static Bitmap Capture(int width, int monitor, out int cursorX, out int cursorY)
+        /// <summary>The monitor scaled to the width, with the mouse cursor drawn on it: from the duplication, or with GDI without one.</summary>
+        static Bitmap Capture(int width, Rectangle r, Duplication dup, out int cursorX, out int cursorY)
         {
             cursorX = cursorY = 65535;
-            Rectangle r = BoundsOf(monitor); // read each frame: monitors can change while watching
             Size s = r.Size;
             int w = Math.Min(width, s.Width);
             int h = (int)((long)s.Height * w / s.Width);
             var bmp = new Bitmap(w, h, PixelFormat.Format24bppRgb);
+            if (dup != null) Scaler.Scale(dup.Data, dup.Pitch, s, bmp);
             using (var g = Graphics.FromImage(bmp))
             {
                 IntPtr dst = g.GetHdc();
@@ -255,7 +335,8 @@ namespace TapMirror
                     // one step from the screen to the small picture, smoothed (HALFTONE)
                     SetStretchBltMode(dst, 4);
                     SetBrushOrgEx(dst, 0, 0, IntPtr.Zero);
-                    StretchBlt(dst, 0, 0, w, h, src, r.X, r.Y, s.Width, s.Height, 0x00CC0020 /* SRCCOPY */);
+                    if (dup == null)
+                        StretchBlt(dst, 0, 0, w, h, src, r.X, r.Y, s.Width, s.Height, 0x00CC0020 /* SRCCOPY */);
                     // no CAPTUREBLT: it hides the PC's mouse cursor during each capture, so the cursor
                     // flickers on the PC; with the desktop composited, layered windows show up without it
 

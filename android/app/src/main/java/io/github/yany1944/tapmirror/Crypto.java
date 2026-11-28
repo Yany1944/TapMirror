@@ -63,6 +63,15 @@ final class Crypto {
         return MessageDigest.getInstance("SHA-256").digest(ka.generateSecret());
     }
 
+    /** Binds the phone to its key before it sees the PC's; see docs/protocol.md. */
+    static String commit(byte[] phoneRaw, byte[] nonce) throws Exception {
+        MessageDigest sha = MessageDigest.getInstance("SHA-256");
+        sha.update("TapMirror commit".getBytes(StandardCharsets.US_ASCII));
+        sha.update(phoneRaw);
+        sha.update(nonce);
+        return b64(sha.digest());
+    }
+
     static String code(byte[] phoneRaw, byte[] pcRaw) throws Exception {
         MessageDigest sha = MessageDigest.getInstance("SHA-256");
         sha.update("TapMirror pair".getBytes(StandardCharsets.US_ASCII));

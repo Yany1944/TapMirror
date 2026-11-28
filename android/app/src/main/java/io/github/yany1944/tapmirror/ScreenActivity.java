@@ -94,7 +94,8 @@ public class ScreenActivity extends Activity {
     private void startPicture() {
         state.setText(R.string.scr_connecting);
         state.setVisibility(View.VISIBLE);
-        client.start(1600, new Prefs(this).screenMonitor(), new ScreenClient.Listener() {
+        ScreenClient.matchRefresh(this, new Prefs(this).screenFps());
+        client.start(new Prefs(this).screenWidth(1600), new Prefs(this).screenFps(), new Prefs(this).screenMonitor(), new ScreenClient.Listener() {
             @Override
             public void monitors(String[] labels, boolean[] main, int shown) {
                 panel.setMonitors(labels, main, shown);

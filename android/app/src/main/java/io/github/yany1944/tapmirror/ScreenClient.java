@@ -19,8 +19,8 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Receives the PC screen: asks for a token with SCREEN, connects over TCP, and shows one frame
- * at a time. The next frame is asked for only after this one is on screen, so the picture never
- * lags behind; on a slow network it just updates less often. Runs only between start and stop.
+ * at a time. The next frame is asked for only after this one is on screen (from 60 frames a second:
+ * after it has arrived), so the picture never lags behind; on a slow network it just updates less often. Runs only between start and stop.
  */
 final class ScreenClient {
     interface Listener {
@@ -45,14 +45,41 @@ final class ScreenClient {
         app = c.getApplicationContext();
     }
 
+    /**
+     * Asks the phone's screen to refresh at least {@code fps} times a second, with the slowest mode that
+     * does (whole multiples first, so frames are spaced evenly); 0 gives the choice back to Android.
+     */
+    static void matchRefresh(android.app.Activity a, int fps) {
+        android.view.WindowManager.LayoutParams lp = a.getWindow().getAttributes();
+        int id = 0;
+        android.view.Display d = a.getDisplay();
+        if (fps > 0 && d != null) {
+            android.view.Display.Mode now = d.getMode();
+            float best = Float.MAX_VALUE;
+            for (android.view.Display.Mode m : d.getSupportedModes()) {
+                if (m.getPhysicalWidth() != now.getPhysicalWidth() || m.getPhysicalHeight() != now.getPhysicalHeight()) continue;
+                int hz = Math.round(m.getRefreshRate());
+                // not even, or slower than asked: only if there is nothing better
+                float cost = hz < fps ? 2000 - hz : hz < 60 ? 1500 - hz : hz % fps == 0 ? hz : 1000 + hz;
+                if (cost < best) {
+                    best = cost;
+                    id = m.getModeId();
+                }
+            }
+        }
+        if (lp.preferredDisplayModeId == id) return;
+        lp.preferredDisplayModeId = id;
+        a.getWindow().setAttributes(lp);
+    }
+
     boolean running() {
         return thread != null;
     }
 
     /** {@code monitor}: left to right from 0, or -1 for the main one. */
-    void start(int width, int monitor, Listener l) {
+    void start(int width, int fps, int monitor, Listener l) {
         if (thread != null) return;
-        Thread t = new Thread(() -> run(width, monitor, l), "screen");
+        Thread t = new Thread(() -> run(width, fps, monitor, l), "screen");
         thread = t;
         t.start();
     }
@@ -71,13 +98,13 @@ final class ScreenClient {
         if (t != null) t.interrupt();
     }
 
-    private void run(int width, int monitor, Listener l) {
+    private void run(int width, int fps, int monitor, Listener l) {
         Thread me = Thread.currentThread();
         Remote r = Remote.get(app);
         String error = null;
         Socket mine = null;
         try {
-            Net.Msg m = r.call("SCREEN", "w", Integer.toString(width), "m", Integer.toString(monitor));
+            Net.Msg m = r.call("SCREEN", "w", Integer.toString(width), "f", Integer.toString(fps), "m", Integer.toString(monitor));
             if (m == null) throw new Exception(app.getString(R.string.ctl_no_answer, r.name()));
             if (!"SCREEN".equals(m.type)) throw new Exception(app.getString(R.string.scr_failed));
             int sw = Integer.parseInt(m.get("sw")), sh = Integer.parseInt(m.get("sh"));
@@ -129,6 +156,9 @@ final class ScreenClient {
                 in.readFully(f);
                 byte[] jpg = Crypto.open(keys, f);
                 if (jpg == null || jpg.length < 8) throw new Exception("bad frame");
+                // at a high rate the next frame travels while this one is decoded; one waits at most
+                boolean early = fps >= 60;
+                if (early) out.write(1);
                 // the cursor position comes first (0..10000, 65535 = hidden), then the JPEG
                 int cx = ((jpg[0] & 0xff) << 8) | (jpg[1] & 0xff), cy = ((jpg[2] & 0xff) << 8) | (jpg[3] & 0xff);
                 o.inBitmap = spare;
@@ -149,7 +179,7 @@ final class ScreenClient {
                 onScreen.await(2, TimeUnit.SECONDS);
                 spare = shown;
                 shown = b;
-                out.write(1); // shown: send the next one
+                if (!early) out.write(1); // shown: send the next one
             }
         } catch (Exception e) {
             if (thread == me) {

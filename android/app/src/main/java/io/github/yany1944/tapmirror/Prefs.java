@@ -88,6 +88,22 @@ final class Prefs {
     boolean navSwipe() { return sp.getBoolean("nav_swipe", true); }
     /** Screen mode: touching only moves the pointer, clicks come from the buttons. */
     boolean moveOnly() { return sp.getBoolean("move_only", false); }
+    /** Picture width asked from the PC in screen mode; {@code auto} when the user left it to us. */
+    int screenWidth(int auto) {
+        int w = intPref("scr_res", 0);
+        return w == 0 ? auto : w;
+    }
+
+    int screenFps() { return intPref("scr_fps", 30); }
+
+    private int intPref(String key, int def) {
+        try {
+            return Integer.parseInt(sp.getString(key, String.valueOf(def)));
+        } catch (NumberFormatException e) {
+            return def;
+        }
+    }
+
     /** Which PC monitor the screen mode shows, left to right from 0; -1 = the main one. */
     int screenMonitor() {
         try {

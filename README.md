@@ -44,7 +44,7 @@
 Pair the phone with the PC once, comparing a code on both screens.
 
 - **Touchpad** with laptop gestures: tap, tap and drag, two-finger scrolling and pinch, a sideways swipe for Back and Forward, three- and four-finger swipes. Plus a keyboard, shortcut keys and mouse buttons you can hold.
-- **Screen**: the PC screen on the phone (any monitor), controlled like the touchpad, with zoom, a cursor-only mode and a full-screen view. It is sent only while you look at it.
+- **Screen**: the PC screen on the phone (any monitor), controlled like the touchpad, with zoom, a cursor-only mode and a full-screen view. Resolution and frame rate (up to 90) are in Settings. It is sent only while you look at it.
 - **Windows**: switch to, minimize or close a window, or end its task.
 - **Power**: turn on, lock, screen off, sleep, restart, shut down. **Quick apps**: start programs you listed on the PC.
 - **Media**: what plays on the PC (Spotify, browsers, YouTube and other apps in the Windows media overlay), seeking, jumps of 5 to 30 seconds, and the volume of the PC or of each app.
@@ -122,7 +122,7 @@ If you prefer to do it yourself, the steps are below.
 1. Download [TapMirror.apk](https://github.com/Yany1944/TapMirror/releases/latest/download/TapMirror.apk) and install it. Android will ask to allow installs from your browser; Play Protect may offer to scan the app.
 2. Open TapMirror and go to **Settings**:
    1. Your PC: tap "Search".
-   2. Remote control: tap "Pair", compare the code with the one on the PC, and click Yes there. Not needed if you only want mirroring.
+   2. Remote control: tap "Pair", and if the PC shows the same code, tap "Same code" on the phone and Yes on the PC. Not needed if you only want mirroring.
    3. Debugging access, for mirroring. With root, tap "Check root" and allow it in your root manager. Without root, see below.
    4. Developer options. Turn them on if you haven't: Settings → About phone → tap "Build number" 7 times.
    5. Add the quick settings tile. The "Turn on PC" and "Turn off PC" tiles are in the quick settings edit screen.
@@ -186,7 +186,7 @@ On the PC, `%APPDATA%\TapMirror\TapMirror.ini` holds the scrcpy folder, an optio
 
 What worked: mirroring with root and debugging being put back, pairing for remote control, moving the pointer, the PC screen on the phone, the window list, media information and cover, per-app volume list, updates.
 
-Not tested yet: waking through a real router, the pairing window that opens by itself (0.3.2), Android 11 to 16, KernelSU and APatch, Windows 10, a PC with Windows Firewall on, several phones at once. Many gestures and remote functions had little testing. A short "works" or "doesn't work" in an issue helps a lot.
+Not tested yet: the new pairing dialogs and 60/90 frames per second on a real phone (0.4.0), waking through a real router, the pairing window that opens by itself (0.3.2), Android 11 to 16, KernelSU and APatch, Windows 10, a PC with Windows Firewall on, several phones at once. Many gestures and remote functions had little testing. A short "works" or "doesn't work" in an issue helps a lot.
 
 ## Known issues and limitations
 
@@ -203,7 +203,7 @@ Not tested yet: waking through a real router, the pairing window that opens by i
 
 - **Mirroring** messages aren't encrypted or signed. While a session runs, adb on the phone is reachable from the network, though it accepts only PCs you have allowed.
 - **Remote control** commands and the PC screen are encrypted, and replayed commands are refused. A paired phone has the keyboard and mouse of your PC, so it can do whatever you can: pair only phones you trust.
-- **Known weakness**: the 6-digit pairing code doesn't reliably stop an attacker who actively intercepts traffic on your network *during pairing*. Pair only on a network you trust, never on public Wi-Fi. A fix is planned.
+- **Pairing** (0.4.0 and newer): confirm only if both screens show the same 6-digit code; it stops someone who intercepts traffic on your network. Up to 0.3.2 the code could be forged by an attacker active *during pairing*. If you paired then on a network you don't trust, remove the phone (tray menu → Phones) and pair again.
 - **The router's password or key** is stored encrypted with the Android Keystore. The router's key is remembered on the first connection and a different one is refused later, so make the first connection on a network you trust.
 
 Details are in [docs/protocol.md](docs/protocol.md); how to report a problem is in [SECURITY.md](SECURITY.md).
@@ -219,6 +219,8 @@ Details are in [docs/protocol.md](docs/protocol.md); how to report a problem is 
 | "adb couldn't connect: failed to connect to …", or "isn't paired for Wireless debugging" | The phone doesn't accept this PC's adb key (never paired, or Windows was reinstalled). Pair them: [Without root](#without-root), the way without a cable. |
 | "Needs an update" on the PC tab, though the PC is updated | Update the phone app too (0.2.1 or newer). |
 | No picture in Screen mode | With Windows Firewall on, choose "Allow through Windows Firewall" in the tray menu. |
+| The PC screen on the phone is slow | Lower the resolution or the frame rate in Settings, use 5 GHz Wi-Fi. A rotated monitor is captured more slowly. |
+| Pairing doesn't start | Both apps must be 0.4.0 or newer. After 5 attempts wait 10 minutes. |
 | The PC doesn't wake up | Turn on Wake-on-LAN in the BIOS and the network card settings. It usually works only over a cable. |
 | A banking app complains about debugging | Set "After mirroring" to "Always turn debugging off". |
 | Lag or low quality | Lower the resolution or bitrate, use 5 GHz Wi-Fi, connect the PC by cable if you can. |

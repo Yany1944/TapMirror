@@ -50,7 +50,20 @@
             <Switch android:id="@+id/swNatural" style="@style/Toggle" android:text="@string/set_natural" />
             <Switch android:id="@+id/swNavSwipe" style="@style/Toggle" android:text="@string/set_nav_swipe" />
             <Switch android:id="@+id/swHaptics" style="@style/Toggle" android:text="@string/set_haptics" />
+            <LinearLayout style="@style/Row">
+                <TextView style="@style/RowLabel" android:text="@string/set_scr_res" />
+                <Spinner android:id="@+id/spScrRes" style="@style/Choice" />
+            </LinearLayout>
+            <LinearLayout style="@style/Row">
+                <TextView style="@style/RowLabel" android:text="@string/set_scr_fps" />
+                <Spinner android:id="@+id/spScrFps" style="@style/Choice" />
+            </LinearLayout>
         </LinearLayout>
+        <TextView
+            style="@style/Hint"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:text="@string/scr_hint_set" />
 
         <!-- turning the PC on: Wake-on-LAN by hand and through the home router (from any network) -->
         <TextView style="@style/Section" android:text="@string/wol_section" />

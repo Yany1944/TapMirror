@@ -179,11 +179,13 @@
     <string name="pair_status_no">Not paired with %1$s</string>
     <string name="pair_dialog_title">Pairing with %1$s</string>
     <string name="pair_waiting">Waiting for %1$s…</string>
-    <string name="pair_code">If %1$s shows the same code, click Yes there:\n\n%2$s</string>
+    <string name="pair_many">Too many pairing attempts. Wait 10 minutes and try again.</string>
+    <string name="pair_match">Same code</string>
+    <string name="pair_code">Only if %1$s shows the same code: tap \"Same code\" here and Yes there. If the codes differ, cancel.\n\n%2$s</string>
     <string name="pair_ok">Paired with %1$s</string>
     <string name="pair_failed">Not paired</string>
     <string name="pair_refused">The PC refused the pairing.</string>
-    <string name="pair_timeout">The PC didn\'t answer. Is TapMirror 0.2 or newer running on it?</string>
+    <string name="pair_timeout">The PC didn\'t answer, or the code wasn\'t confirmed. Both apps must be 0.4 or newer.</string>
     <string name="pair_lost">%1$s forgot this phone. Pair again.</string>
 
     <!-- PC tab -->
@@ -260,6 +262,11 @@
     <!-- remote control settings -->
     <string name="ctl_settings">PC and media</string>
     <string name="set_seek">Jump step</string>
+    <string name="set_scr_res">PC screen: resolution</string>
+    <string name="set_scr_fps">PC screen: frames per second</string>
+    <string name="scr_res_auto">Auto</string>
+    <string name="scr_res_full">Same as the PC</string>
+    <string name="scr_hint_set">Higher values load the Wi-Fi, the phone and the PC more. The frame rate is an upper limit: a slow network shows fewer.</string>
     <string name="set_speed">Touchpad speed</string>
     <string name="set_natural">Natural scrolling</string>
     <string name="set_nav_swipe">Two fingers sideways: Back / Forward</string>

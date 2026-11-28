@@ -68,13 +68,17 @@ Done once, in the clear, but checked by the user:
 
 | From | Type | Keys | Meaning |
 |---|---|---|---|
-| phone → PC | `PAIR` | `id`, `name`, `pub` | `pub` is a fresh P-256 public key (X and Y, 64 bytes, base64url). Repeated every 1.2 s until `PAIRKEY` comes. |
-| PC → phone | `PAIRKEY` | `pc`, `pub` | The PC's P-256 key. Both sides now show the code. |
-| PC → phone | `SEC` with `PAIROK` inside | `name`, `boot`, `mac` | The user clicked Yes on the PC. Sealed with the new key, so only this phone believes it. |
-| PC → phone | `PAIRNO` | `id` | The user clicked No, or the phone is blocked. |
+| phone → PC | `PAIR` | `id`, `name`, `v` = `2`, `c` | `c` is the commitment to the phone's key (below). Repeated every 1.2 s until `PAIRKEY` comes. |
+| PC → phone | `PAIRKEY` | `pc`, `c`, `pub` | The PC's P-256 key (X and Y, 64 bytes, base64url), fresh for every commitment. The phone takes the first one for its current `c`, and shows the code. |
+| phone → PC | `PAIRPUB` | `id`, `pub`, `n` | The phone's key and the 32-byte nonce. The PC checks them against `c`, and only then shows the code and asks. Repeated every 1.2 s until the answer. |
+| PC → phone | `SEC` with `PAIROK` inside | `name`, `boot`, `mac` | The user clicked Yes on the PC. The phone saves the key only after its user has tapped "Same code" too. |
+| PC → phone | `PAIRNO` | `id`, `c`, `why` | The user clicked No (`c`: which attempt), the phone is blocked or too old, or there were too many attempts (`why=many`). |
 
 - Shared secret: SHA-256 of the raw ECDH result. Keys: `enc = HMAC-SHA256(secret, "enc")`, `mac = HMAC-SHA256(secret, "mac")`.
-- Code: the first 4 bytes of `SHA-256("TapMirror pair" ‖ phone pub ‖ PC pub)`, big-endian, modulo 1 000 000, six digits. The PC asks "Pair?" with the code; the user compares it with the phone. The code catches a simple substitution of keys, but not an active attacker between the two: the code is short and nothing commits a side to its key before it sees the other's, so a matching key can be searched for. Pair only on a trusted network. Planned fix: commit to the key first.
+- Commitment: `c = base64url(SHA-256("TapMirror commit" ‖ phone pub ‖ nonce))`. Both keys are random for every attempt.
+- Code: the first 4 bytes of `SHA-256("TapMirror pair" ‖ phone pub ‖ PC pub)`, big-endian, modulo 1 000 000, six digits. The user compares it on both screens and confirms on both. An attacker between the two must fix its key towards the PC before it sees the PC's, and its key towards the phone before it sees the phone's, so it can't search for a key that gives the same code: one try succeeds with a chance of 1 in 1 000 000.
+- An attacker could start pairing again and again and show a key only when the code happens to fit. So the PC keeps one pairing at a time (an unanswered question, or 20 s for a phone that hasn't shown its key) and starts at most 5 in 10 minutes, whoever asks. The worst case is then 1 in 200 000 per 10 minutes, and the user must still be pairing at that moment. Someone on the network can use these limits to keep others from pairing, but not to get in.
+- Up to 0.3.2 the phone sent its key in `PAIR` (`pub`), and an active attacker could search for a key with the same code. 0.4.0 refuses that on both sides. Keys from earlier pairings stay valid.
 - Pairing also allows the phone to mirror without asking. The tray menu → Phones removes both.
 
 ### Sealed messages
@@ -112,7 +116,7 @@ Every answer carries `re=<seq>` of the command it answers.
 | `APPS` | | `APPS n a0 a1 ...`: names from `%APPDATA%\TapMirror\apps.txt` |
 | `RUN` | `i`, `name` (both must match the list) | `OK` |
 | `MOVETO` | `x`, `y` (0–10000 across the main screen) | none |
-| `SCREEN` | `w` (picture width, 480–1920), `m` (monitor, left to right from 0) | `SCREEN port token sw sh m mn` and per monitor `m<i>` (size) and `m<i>p` (`1` = main): a one-time token (valid 15 s) for the screen stream, the chosen monitor's size and the list. The cursor moves to that monitor if it is elsewhere. |
+| `SCREEN` | `w` (picture width, 480–3840, never more than the monitor has), `f` (frames per second at most, 1–90, 30 if absent), `m` (monitor, left to right from 0) | `SCREEN port token sw sh m mn` and per monitor `m<i>` (size) and `m<i>p` (`1` = main): a one-time token (valid 15 s) for the screen stream, the chosen monitor's size and the list. The cursor moves to that monitor if it is elsewhere. |
 | `WINS` | | `WINS n` and per window `w<i>h` (handle), `w<i>t` (title), `w<i>a` (app name), `w<i>k` (process name), `w<i>s` (`f` = in front, `m` = minimized). The windows Alt+Tab shows, in its order. |
 | `WIN` | `h`, `a` = `focus`/`min`/`close`/`kill` | `OK`, or `ERR err=win` if the window is gone or isn't one Alt+Tab shows. `close` asks the window to close like its X button; `kill` ends its process (never explorer, dwm and other session processes). |
 | `ICON` | `k` (process name) | `ICON k d` (`d` = 48 px PNG, base64url, empty if none) |
@@ -132,4 +136,4 @@ Anything else gets `ERR err=unknown`. Mouse input is not answered, to keep it fa
 
 ### Screen stream
 
-The PC screen for control with a picture goes over **TCP** on the same port number (27199), because frames are too big for single datagrams. The phone connects and sends the token from `SCREEN` and a newline. The PC then sends frames: a 4-byte big-endian length and a sealed payload (same keys as `SEC`): the cursor position as two 2-byte big-endian numbers (0–10000 across the screen, 65535 when hidden), then a JPEG of the chosen monitor with the cursor drawn on it. After each frame it waits for one byte from the phone, sent when the frame is on screen, so a slow network lowers the frame rate instead of adding delay. A wrong or old token closes the connection; ten seconds without the byte ends the stream. Nothing is captured while no phone watches.
+The PC screen for control with a picture goes over **TCP** on the same port number (27199), because frames are too big for single datagrams. The phone connects and sends the token from `SCREEN` and a newline. The PC then sends frames: a 4-byte big-endian length and a sealed payload (same keys as `SEC`): the cursor position as two 2-byte big-endian numbers (0–10000 across the screen, 65535 when hidden), then a JPEG of the chosen monitor with the cursor drawn on it. After each frame it waits for one byte from the phone, sent when the frame is on screen (from 60 frames a second: when it has arrived), so a slow network lowers the frame rate instead of adding delay. A wrong or old token closes the connection; ten seconds without the byte ends the stream. The PC paces frames to `f` and sends none while the picture doesn't change (one every 3 s as a sign of life). It captures with DXGI Desktop Duplication, or with GDI where that can't work (rotated screen, remote session), which is slower. Nothing is captured while no phone watches.

@@ -146,6 +146,8 @@ public class MainActivity extends Activity {
         spinner(R.id.spCodec, R.array.codec_entries, R.array.codec_values, "codec", p.codec());
         spinner(R.id.spAfter, R.array.after_entries, R.array.after_values, "after", p.after());
         spinner(R.id.spSeek, R.array.seek_entries, R.array.seek_values, "seek_step", String.valueOf(p.seekStep()));
+        spinner(R.id.spScrRes, R.array.scr_res_entries, R.array.scr_res_values, "scr_res", p.sp.getString("scr_res", "0"));
+        spinner(R.id.spScrFps, R.array.scr_fps_values, R.array.scr_fps_values, "scr_fps", String.valueOf(p.screenFps()));
         spinner(R.id.spSpeed, R.array.speed_entries, R.array.speed_values, "pad_speed", p.speed());
         Switch swVideo = findViewById(R.id.swVideo);
         Switch swAudio = findViewById(R.id.swAudio);
@@ -420,8 +422,15 @@ public class MainActivity extends Activity {
                 .setTitle(getString(R.string.pair_dialog_title, remote.name()))
                 .setMessage(getString(R.string.pair_waiting, remote.name()))
                 .setNegativeButton(android.R.string.cancel, (x, w) -> remote.cancelPair())
+                .setPositiveButton(R.string.pair_match, null)
                 .setCancelable(false)
                 .show();
+        Button match = d.getButton(AlertDialog.BUTTON_POSITIVE);
+        match.setVisibility(View.GONE); // until there is a code to compare
+        match.setOnClickListener(x -> {
+            match.setEnabled(false);
+            remote.confirmPair();
+        });
         remote.pair(new Remote.PairListener() {
             @Override
             public void code(String code) {
@@ -436,6 +445,7 @@ public class MainActivity extends Activity {
                     sp.setSpan(new android.text.style.ForegroundColorSpan(getColor(R.color.accent)), at, at + code.length(), 0);
                 }
                 d.setMessage(sp);
+                match.setVisibility(View.VISIBLE);
             }
 
             @Override
