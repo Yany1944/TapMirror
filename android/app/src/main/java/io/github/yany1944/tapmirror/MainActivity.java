@@ -307,9 +307,8 @@ public class MainActivity extends Activity {
             Network wifi = Net.wifi(this);
             if (wifi != null) {
                 try (DatagramSocket s = Net.openSocket(wifi)) {
-                    for (Net.Pc pc : Net.discover(this, s, wifi, p.phoneId(), p.pcIp())) {
-                        if (pc.id.equals(p.pcId())) p.setPc(pc);
-                    }
+                    Net.Pc pc = p.ourPc(Net.discover(this, s, wifi, p.phoneId(), p.pcIp()));
+                    if (pc != null) p.setPc(pc);
                 } catch (Exception ignored) {
                 }
             }
@@ -679,7 +678,8 @@ public class MainActivity extends Activity {
             return;
         }
         Net.Pc chosen = pcs.get(0);
-        for (Net.Pc x : pcs) if (x.id.equals(p.pcId())) chosen = x;
+        Net.Pc ours = p.ourPc(pcs);
+        if (ours != null) chosen = ours;
         p.setPc(chosen);
         remote.setBoot(chosen.boot);
         for (int i = 0; i < pcs.size(); i++) {
@@ -690,7 +690,7 @@ public class MainActivity extends Activity {
             rb.setTextColor(getColor(R.color.text));
             rb.setTag(pc);
             group.addView(rb, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 44)));
-            if (pc.id.equals(p.pcId())) rb.setChecked(true);
+            if (pc == chosen) rb.setChecked(true);
         }
         group.setOnCheckedChangeListener((g, checkedId) -> {
             Net.Pc pc = (Net.Pc) g.findViewById(checkedId).getTag();

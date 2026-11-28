@@ -93,9 +93,10 @@ public class MirrorService extends Service {
             if (stopRequested) return;
             if (pcs.isEmpty()) throw new Exception(getString(R.string.err_no_pc));
             Net.Pc pc = pcs.get(0);
-            for (Net.Pc x : pcs) if (x.id.equals(p.pcId())) pc = x;
+            Net.Pc ours = p.ourPc(pcs);
+            if (ours != null) pc = ours;
             // remember it, with its current address, for a faster search next time
-            if (p.pcId() == null || p.pcId().equals(pc.id)) p.setPc(pc);
+            if (p.pcId() == null || pc == ours) p.setPc(pc);
             setState(CONNECTING, pc.name);
 
             String mode = DebugSwitch.pickMode(this, p);

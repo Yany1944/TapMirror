@@ -41,7 +41,34 @@ final class Prefs {
     String pcName() { return sp.getString("pc_name", null); }
     String pcIp() { return sp.getString("pc_ip", null); }
     String pcBoot() { return sp.getString("pc_boot", ""); }
+
+    /**
+     * Of the PCs found, the one this phone uses: the same id, or else the same address or name.
+     * A PC gets a new id when its TapMirror settings are reset (reinstall, new Windows); matching
+     * only the id would leave the phone stuck on a PC that no longer exists. Null if none fits.
+     */
+    Net.Pc ourPc(java.util.List<Net.Pc> found) {
+        String id = pcId(), ip = pcIp(), name = pcName();
+        if (id == null) return null;
+        for (Net.Pc x : found) if (x.id.equals(id)) return x;
+        for (Net.Pc x : found) if (x.addr.getAddress().getHostAddress().equals(ip)) return x;
+        for (Net.Pc x : found) if (x.name.equals(name)) return x;
+        return null;
+    }
+
+    /** The PC we use answered with a new id (see {@link #ourPc}): keep using it under that id. */
+    void adoptPcId(String id) {
+        if (id == null || id.isEmpty() || id.equals(pcId())) return;
+        sp.edit().putString("pc_id", id).apply();
+    }
     void setPc(Net.Pc pc) {
+        String old = pcId();
+        if (old != null && !old.equals(pc.id)
+                && (pc.addr.getAddress().getHostAddress().equals(pcIp()) || pc.name.equals(pcName()))) {
+            // the same PC under a new id: keep its pairing key (if the PC forgot this phone, it says so)
+            String key = sp.getString("key_" + old, null);
+            if (key != null) sp.edit().putString("key_" + pc.id, key).remove("key_" + old).apply();
+        }
         SharedPreferences.Editor e = sp.edit().putString("pc_id", pc.id).putString("pc_name", pc.name)
                 .putString("pc_ip", pc.addr.getAddress().getHostAddress())
                 .putBoolean("pc_ctl", pc.ctl).putString("pc_boot", pc.boot);

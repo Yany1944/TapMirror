@@ -6,6 +6,13 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-11-28
+
+### Fixed
+
+- The phone stayed on "needs an update" and pairing asked again and again on the PC when the PC's TapMirror settings had been reset (new PC id). The phone now keeps using the same PC (same address or name) under its new id, with its pairing, so clearing the app's data is no longer needed. / Телефон показывал «нужно обновление», а сопряжение без конца спрашивало на ПК, если настройки TapMirror на ПК сбрасывались (новый id ПК). Теперь телефон узнаёт тот же ПК (по адресу или имени) под новым id и сохраняет сопряжение, очищать данные приложения больше не нужно.
+- The PC no longer asks "Pair?" again for a pairing it has just answered. / ПК больше не спрашивает «Сопрячь?» повторно для только что подтверждённого сопряжения.
+
 ## [0.2.0] - 2026-11-28
 
 ### Added

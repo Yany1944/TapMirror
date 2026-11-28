@@ -174,7 +174,7 @@ final class Remote {
                 break;
             }
             case "UNPAIRED":
-                if (m.get("pc").equals(p.pcId())) {
+                if (m.get("pc").equals(p.pcId()) || (m.from != null && m.from.getAddress().getHostAddress().equals(p.pcIp()))) {
                     Log.i(TAG, "PC doesn't know this phone any more");
                     unpaired = true;
                     forget();
@@ -325,14 +325,13 @@ final class Remote {
         Network wifi = Net.wifi(app);
         if (wifi == null) return null;
         try (DatagramSocket ds = Net.openSocket(wifi)) {
-            for (Net.Pc pc : Net.discover(app, ds, wifi, p.phoneId(), p.pcIp())) {
-                if (pc.id.equals(p.pcId())) {
-                    p.setPc(pc);
-                    boot = pc.boot;
-                    r = call("PING");
-                    if (r != null) saveMacs(r.get("mac"));
-                    return r;
-                }
+            Net.Pc pc = p.ourPc(Net.discover(app, ds, wifi, p.phoneId(), p.pcIp()));
+            if (pc != null) {
+                p.setPc(pc);
+                boot = pc.boot;
+                r = call("PING");
+                if (r != null) saveMacs(r.get("mac"));
+                return r;
             }
         }
         return null;
@@ -361,6 +360,8 @@ final class Remote {
                 byte[] req = Net.Msg.build("PAIR", "id", p.phoneId(), "name", android.os.Build.MODEL, "pub", Crypto.b64(mine));
                 DatagramSocket s = socket();
                 InetSocketAddress to = pcAddr();
+                pairTo = to.getAddress();
+                pairPcId = null;
                 long end = System.currentTimeMillis() + 120_000;
                 while (!pairDone && System.currentTimeMillis() < end) {
                     // repeat until the PC has our key; after that only its answer is missing
@@ -387,7 +388,12 @@ final class Remote {
     private void onPairKey(Net.Msg m) {
         PairListener l = pairListener;
         if (l == null || pairDone || pairKeys != null || pairKey == null) return;
-        if (!m.get("pc").equals(p.pcId())) return;
+        // the PC we asked: by id, or by address if it has a new id (its settings were reset).
+        // Safe either way: the user compares the code on both screens.
+        String pcId = m.get("pc");
+        boolean fromIt = m.from != null && m.from.getAddress().equals(pairTo);
+        if (pcId.isEmpty() || (!pcId.equals(p.pcId()) && !fromIt)) return;
+        pairPcId = pcId;
         try {
             byte[] pcRaw = Crypto.unb64(m.get("pub"));
             byte[] secret = Crypto.secret(pairKey, pcRaw);
@@ -401,11 +407,14 @@ final class Remote {
     }
 
     private volatile String pendingSecret;
+    private volatile InetAddress pairTo;
+    private volatile String pairPcId; // the id in the PC's answer
 
     private void onPairOk(String pcId, Net.Msg in) {
         PairListener l = pairListener;
-        if (l == null || pairDone || pendingSecret == null || !pcId.equals(p.pcId())) return;
+        if (l == null || pairDone || pendingSecret == null || !pcId.equals(pairPcId)) return;
         pairDone = true;
+        p.adoptPcId(pcId);
         p.sp.edit().putString("key_" + pcId, pendingSecret).apply();
         keys = null;
         keysFor = null;

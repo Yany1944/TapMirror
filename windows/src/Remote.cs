@@ -45,6 +45,10 @@ namespace TapMirror
         static readonly object phoneLock = new object();
         // UI thread only
         static readonly Dictionary<string, PendingPair> pairing = new Dictionary<string, PendingPair>();
+        // pairings answered in the last two minutes: a phone that missed the answer repeats its
+        // request, and gets the same answer again instead of a new question on the PC
+        static readonly Dictionary<string, PendingPair> answered = new Dictionary<string, PendingPair>();
+        static readonly Dictionary<string, DateTime> answeredAt = new Dictionary<string, DateTime>();
         static readonly BlockingCollection<Msg> queue = new BlockingCollection<Msg>(256);
         static SynchronizationContext ui;
 
@@ -98,7 +102,18 @@ namespace TapMirror
             if (id == "" || pubText == "") return;
             if (Config.Blocked.ContainsKey(id)) { Server.Send(m.Via, m.From, "PAIRNO", "id", id); return; }
 
-            PendingPair p;
+            PendingPair p, done;
+            DateTime at;
+            if (answered.TryGetValue(id, out done) && done.PhonePub == pubText
+                && answeredAt.TryGetValue(id, out at) && (DateTime.UtcNow - at).TotalMinutes < 2)
+            {
+                done.From = m.From;
+                done.Via = m.Via;
+                Server.Send(m.Via, m.From, "PAIRKEY", "pc", Config.PcId, "pub", Crypto.B64(done.Pairing.Pub));
+                if (Config.HasKey(id)) SendPairOk(done);
+                else Server.Send(m.Via, m.From, "PAIRNO", "id", id);
+                return;
+            }
             if (pairing.TryGetValue(id, out p) && p.PhonePub == pubText)
             {
                 // the phone repeats its request until it sees our key
@@ -145,6 +160,8 @@ namespace TapMirror
             PendingPair p;
             if (!pairing.TryGetValue(id, out p)) return;
             pairing.Remove(id);
+            answered[id] = p;
+            answeredAt[id] = DateTime.UtcNow;
             if (!yes)
             {
                 Log.Write("pairing refused for " + p.Name);
@@ -157,10 +174,15 @@ namespace TapMirror
             Config.Save();
             Forget(id);
             Log.Write("paired " + p.Name);
-            // sealed, so only the phone that holds the key believes it
+            SendPairOk(p);
+            Tray.Balloon("Paired with " + p.Name + ". It can now control this PC (tray menu → Phones to remove it).", ToolTipIcon.Info);
+        }
+
+        /// <summary>PAIROK, sealed, so only the phone that holds the key believes it.</summary>
+        static void SendPairOk(PendingPair p)
+        {
             byte[] ok = Seal(Crypto.Derive(p.Secret), Msg.Build("PAIROK", "name", Environment.MachineName, "boot", Boot, "mac", Macs()));
             for (int i = 0; i < 3; i++) Server.SendRaw(p.Via, p.From, Msg.Build("SEC", "pc", Config.PcId, "d", Crypto.B64(ok)));
-            Tray.Balloon("Paired with " + p.Name + ". It can now control this PC (tray menu → Phones to remove it).", ToolTipIcon.Info);
         }
 
         // ---------- sealed commands (remote thread) ----------
