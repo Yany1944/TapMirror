@@ -24,6 +24,22 @@ namespace TapMirror
         /// <summary>Phone id → name, for phones allowed or blocked on this PC.</summary>
         public static readonly Dictionary<string, string> Allowed = new Dictionary<string, string>();
         public static readonly Dictionary<string, string> Blocked = new Dictionary<string, string>();
+        /// <summary>Phone id → shared secret (base64) of phones paired for remote control. Lock it to use it.</summary>
+        public static readonly Dictionary<string, string> Keys = new Dictionary<string, string>();
+
+        public static bool HasKey(string id)
+        {
+            lock (Keys) return id != "" && Keys.ContainsKey(id);
+        }
+
+        /// <summary>Removes a phone completely: it has to ask (and pair) again.</summary>
+        public static void RemovePhone(string id)
+        {
+            Allowed.Remove(id);
+            lock (Keys) Keys.Remove(id);
+            Remote.Forget(id);
+            Save();
+        }
 
         static readonly object fileLock = new object();
 
@@ -45,6 +61,7 @@ namespace TapMirror
                     else if (k == "updates") CheckUpdates = v != "0";
                     else if (k.StartsWith("allow.")) Allowed[k.Substring(6)] = v;
                     else if (k.StartsWith("block.")) Blocked[k.Substring(6)] = v;
+                    else if (k.StartsWith("key.")) Keys[k.Substring(4)] = v;
                 }
             }
             if (string.IsNullOrEmpty(PcId))
@@ -74,6 +91,7 @@ namespace TapMirror
                 sb.AppendLine("updates=" + (CheckUpdates ? "1" : "0"));
                 foreach (var kv in Allowed) sb.AppendLine("allow." + kv.Key + "=" + kv.Value);
                 foreach (var kv in Blocked) sb.AppendLine("block." + kv.Key + "=" + kv.Value);
+                lock (Keys) foreach (var kv in Keys) sb.AppendLine("key." + kv.Key + "=" + kv.Value);
                 Directory.CreateDirectory(AppData);
                 File.WriteAllText(IniPath, sb.ToString(), new UTF8Encoding(false));
             }

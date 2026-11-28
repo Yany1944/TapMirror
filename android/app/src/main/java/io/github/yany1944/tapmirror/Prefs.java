@@ -40,9 +40,34 @@ final class Prefs {
     String pcId() { return sp.getString("pc_id", null); }
     String pcName() { return sp.getString("pc_name", null); }
     String pcIp() { return sp.getString("pc_ip", null); }
+    String pcBoot() { return sp.getString("pc_boot", ""); }
     void setPc(Net.Pc pc) {
-        sp.edit().putString("pc_id", pc.id).putString("pc_name", pc.name)
-                .putString("pc_ip", pc.addr.getAddress().getHostAddress()).apply();
+        SharedPreferences.Editor e = sp.edit().putString("pc_id", pc.id).putString("pc_name", pc.name)
+                .putString("pc_ip", pc.addr.getAddress().getHostAddress())
+                .putBoolean("pc_ctl", pc.ctl).putString("pc_boot", pc.boot);
+        if (!pc.macs.isEmpty()) e.putString("pc_macs", pc.macs);
+        else if (!pc.id.equals(pcId())) e.remove("pc_macs");
+        e.apply();
+    }
+    /** The chosen PC runs TapMirror 0.2 or newer, which takes remote control commands. */
+    boolean pcCtl() { return sp.getBoolean("pc_ctl", false); }
+
+    // remote control
+    int seekStep() { return Integer.parseInt(sp.getString("seek_step", "10")); }
+    String speed() { return sp.getString("pad_speed", "1.0"); }
+    boolean naturalScroll() { return sp.getBoolean("natural_scroll", true); }
+    boolean haptics() { return sp.getBoolean("haptics", true); }
+    /** Two fingers sideways: Back/Forward (on) or horizontal scrolling (off). */
+    boolean navSwipe() { return sp.getBoolean("nav_swipe", true); }
+    /** Screen mode: touching only moves the pointer, clicks come from the buttons. */
+    boolean moveOnly() { return sp.getBoolean("move_only", false); }
+    /** Which PC monitor the screen mode shows, left to right from 0; -1 = the main one. */
+    int screenMonitor() {
+        try {
+            return Integer.parseInt(sp.getString("screen_mon", "-1"));
+        } catch (NumberFormatException e) {
+            return -1;
+        }
     }
 
     // scrcpy options, sent to the PC with each request

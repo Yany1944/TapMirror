@@ -97,6 +97,8 @@ namespace TapMirror
         static UdpClient Open(IPAddress addr)
         {
             var sock = new UdpClient(new IPEndPoint(addr, Port));
+            // room for a burst of mouse moves while the remote thread is busy
+            sock.Client.ReceiveBufferSize = 256 * 1024;
             // Child processes inherit handles: without this the adb server that scrcpy starts
             // keeps the port open after TapMirror exits.
             SetHandleInformation(sock.Client.Handle, 1 /* HANDLE_FLAG_INHERIT */, 0);
@@ -153,9 +155,13 @@ namespace TapMirror
             return "Waiting for a phone";
         }
 
-        static void Send(UdpClient via, IPEndPoint to, string type, params string[] kv)
+        public static void Send(UdpClient via, IPEndPoint to, string type, params string[] kv)
         {
-            byte[] data = Msg.Build(type, kv);
+            SendRaw(via, to, Msg.Build(type, kv));
+        }
+
+        public static void SendRaw(UdpClient via, IPEndPoint to, byte[] data)
+        {
             try { via.Send(data, data.Length, to); } catch (Exception) { }
         }
 
@@ -174,8 +180,15 @@ namespace TapMirror
                 if (m.Type == "HELLO")
                 {
                     Log.Write("HELLO from " + from + " (" + m["name"] + ")");
-                    Send(sock, from, "HI", "pc", Config.PcId, "name", Environment.MachineName);
+                    // ctl=1: this PC takes remote control commands (pairing, SEC); boot and mac are for them
+                    Send(sock, from, "HI", "pc", Config.PcId, "name", Environment.MachineName,
+                         "ctl", "1", "boot", Remote.Boot, "mac", Remote.Macs(),
+                         "paired", Config.HasKey(m["id"]) ? "1" : "0");
                 }
+                else if (m.Type == "SEC")
+                    Remote.Enqueue(m); // its own thread: mouse moves must not wait behind the UI
+                else if (m.Type == "PAIR")
+                    ui.Post(_ => Remote.OnPair(m), null);
                 else
                     ui.Post(_ => Handle(m), null);
             }

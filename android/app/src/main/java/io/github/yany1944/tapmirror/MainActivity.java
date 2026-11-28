@@ -10,6 +10,7 @@ import android.content.ClipboardManager;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
 import android.graphics.drawable.Icon;
 import android.net.Network;
 import android.net.Uri;
@@ -19,10 +20,13 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.Spinner;
@@ -34,17 +38,46 @@ import java.net.DatagramSocket;
 import java.util.Arrays;
 import java.util.List;
 
-/** One screen: status, a setup checklist that doubles as the guide, mirroring settings and help. */
+/**
+ * Four tabs: Mirror (status and quality), PC (touchpad, keyboard, power, clipboard, apps),
+ * Media (what plays on the PC) and Settings (the PC, pairing, setup checklist, help).
+ */
 public class MainActivity extends Activity {
     static final String REPO = "https://github.com/Yany1944/TapMirror";
 
+    // state of the link to the paired PC, shared by the PC and Media tabs
+    static final int LINK_NO_PC = 0, LINK_OLD_PC = 1, LINK_NOT_PAIRED = 2, LINK_CHECKING = 3, LINK_ONLINE = 4, LINK_OFFLINE = 5;
+
+    private static final int TAB_MIRROR = 0, TAB_CONTROL = 1, TAB_MEDIA = 2, TAB_SETTINGS = 3;
+    private static final int[] TAB_IDS = {R.id.tabMirror, R.id.tabControl, R.id.tabMedia, R.id.tabSettings};
+    private static final int[] PAGE_IDS = {R.id.pageMirror, R.id.pageControl, R.id.pageMedia, R.id.pageSettings};
+
     private Prefs p;
+    private Remote remote;
+    private ControlPage control;
+    private MediaPage media;
+    private int tab;
+    private int link = LINK_NO_PC;
+    private boolean linkChecking, ctlRefreshed;
+    private int failures; // commands in a row without an answer
+    private boolean resumed;
+
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable poll = new Runnable() {
         @Override
         public void run() {
+            // only the Mirror tab shows the session; elsewhere this timer stops (selectTab starts it again)
+            if (tab != TAB_MIRROR) return;
             renderSession();
             handler.postDelayed(this, 700);
+        }
+    };
+    // an offline PC may come back (woken up, Wi-Fi back): look again now and then while a PC tab is open
+    private final Runnable recheck = new Runnable() {
+        @Override
+        public void run() {
+            if (resumed && (tab == TAB_CONTROL || tab == TAB_MEDIA) && link == LINK_OFFLINE) checkLink();
+            handler.postDelayed(this, 8000);
         }
     };
 
@@ -53,6 +86,7 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         setContentView(R.layout.activity_main);
         p = new Prefs(this);
+        remote = Remote.get(this);
 
         findViewById(R.id.btnToggle).setOnClickListener(v -> {
             if (MirrorService.state == MirrorService.IDLE) MirrorService.start(this);
@@ -91,6 +125,17 @@ public class MainActivity extends Activity {
             if (notificationsAllowed()) openNotificationSettings();
             else askNotifications();
         });
+        findViewById(R.id.btnPair).setOnClickListener(v -> startPair());
+        findViewById(R.id.btnUnpair).setOnClickListener(v -> new AlertDialog.Builder(this)
+                .setTitle(R.string.unpair)
+                .setMessage(getString(R.string.unpair_q, remote.name()))
+                .setPositiveButton(R.string.unpair, (d, w) -> {
+                    remote.forget();
+                    refreshSetup();
+                    checkLink();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show());
         ((TextView) findViewById(R.id.tvCommand)).setText(grantCommand());
 
         spinner(R.id.spMode, R.array.mode_entries, R.array.mode_values, "mode", p.mode());
@@ -99,6 +144,8 @@ public class MainActivity extends Activity {
         spinner(R.id.spFps, R.array.fps_entries, R.array.fps_values, "max_fps", p.maxFps());
         spinner(R.id.spCodec, R.array.codec_entries, R.array.codec_values, "codec", p.codec());
         spinner(R.id.spAfter, R.array.after_entries, R.array.after_values, "after", p.after());
+        spinner(R.id.spSeek, R.array.seek_entries, R.array.seek_values, "seek_step", String.valueOf(p.seekStep()));
+        spinner(R.id.spSpeed, R.array.speed_entries, R.array.speed_values, "pad_speed", p.speed());
         Switch swVideo = findViewById(R.id.swVideo);
         Switch swAudio = findViewById(R.id.swAudio);
         swVideo.setChecked(p.video());
@@ -119,27 +166,59 @@ public class MainActivity extends Activity {
         });
         toggle(R.id.swScreenOff, "screen_off", p.screenOff());
         toggle(R.id.swAwake, "stay_awake", p.stayAwake());
+        toggle(R.id.swNatural, "natural_scroll", p.naturalScroll());
+        toggle(R.id.swHaptics, "haptics", p.haptics());
+        toggle(R.id.swNavSwipe, "nav_swipe", p.navSwipe());
 
         try {
             String v = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-            ((TextView) findViewById(R.id.tvVersionTop)).setText("v " + v);
             ((TextView) findViewById(R.id.tvVersion)).setText("TapMirror " + v);
         } catch (PackageManager.NameNotFoundException ignored) {
         }
+
+        control = new ControlPage(this, findViewById(R.id.pageControl));
+        // the keyboard open: hide the tabs to leave room for the touchpad above it
+        View rootView = findViewById(R.id.root);
+        rootView.setOnApplyWindowInsetsListener((v, insets) -> {
+            boolean ime = insets.isVisible(android.view.WindowInsets.Type.ime());
+            View bar = findViewById(R.id.tabBar);
+            int want = ime ? View.GONE : View.VISIBLE;
+            if (bar.getVisibility() != want) {
+                bar.setVisibility(want);
+                findViewById(R.id.tabSep).setVisibility(want);
+            }
+            control.onImeChanged(ime);
+            return v.onApplyWindowInsets(insets);
+        });
+        media = new MediaPage(this, findViewById(R.id.pageMedia));
+        for (int i = 0; i < TAB_IDS.length; i++) {
+            int index = i;
+            findViewById(TAB_IDS[i]).setOnClickListener(v -> selectTab(index));
+        }
+        int start = p.sp.getInt("tab", TAB_MIRROR);
+        selectTab(start >= 0 && start < TAB_IDS.length ? start : TAB_MIRROR);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        resumed = true;
         checkUpdate();
         refreshSetup();
         handler.post(poll);
+        handler.postDelayed(recheck, 8000);
+        checkLink();
+        if (tab == TAB_MEDIA) media.show();
     }
 
     @Override
     protected void onPause() {
         super.onPause();
+        resumed = false;
+        control.onHidden();
         handler.removeCallbacks(poll);
+        handler.removeCallbacks(recheck);
+        media.hide();
     }
 
     @Override
@@ -147,29 +226,281 @@ public class MainActivity extends Activity {
         refreshSetup();
     }
 
+    // ---------- tabs ----------
+
+    private void selectTab(int t) {
+        tab = t;
+        p.sp.edit().putInt("tab", t).apply();
+        for (int i = 0; i < TAB_IDS.length; i++) {
+            boolean on = i == t;
+            findViewById(PAGE_IDS[i]).setVisibility(on ? View.VISIBLE : View.GONE);
+            ViewGroup tabView = findViewById(TAB_IDS[i]);
+            int color = getColor(on ? R.color.accent : R.color.text3);
+            ((ImageView) tabView.getChildAt(0)).setImageTintList(ColorStateList.valueOf(color));
+            ((TextView) tabView.getChildAt(1)).setTextColor(color);
+            tabView.setSelected(on);
+        }
+        if (t == TAB_MEDIA && resumed) media.show();
+        else media.hide();
+        if (t == TAB_CONTROL) control.render();
+        else control.onHidden();
+        handler.removeCallbacks(poll);
+        if (t == TAB_MIRROR && resumed) handler.post(poll);
+        if (t == TAB_SETTINGS) refreshSetup();
+        if ((t == TAB_CONTROL || t == TAB_MEDIA) && link != LINK_ONLINE && !linkChecking) checkLink();
+    }
+
+    // ---------- link to the PC ----------
+
+    /** The app is in front (not paused): the screen picture may run. */
+    boolean isResumedNow() {
+        return resumed;
+    }
+
+    int linkState() {
+        return link;
+    }
+
+    /** Works out what the PC and Media tabs can show, asking the PC if needed. */
+    void checkLink() {
+        if (p.pcId() == null) {
+            setLink(LINK_NO_PC);
+            return;
+        }
+        if (!remote.paired()) {
+            if (!p.pcCtl() && !ctlRefreshed) {
+                // saved by an older version, or the PC was updated since: look again, quietly
+                ctlRefreshed = true;
+                refreshPcQuietly();
+                return;
+            }
+            setLink(p.pcCtl() ? LINK_NOT_PAIRED : LINK_OLD_PC);
+            return;
+        }
+        if (linkChecking) return;
+        linkChecking = true;
+        if (link != LINK_ONLINE) setLink(LINK_CHECKING);
+        new Thread(() -> {
+            Net.Msg r = null;
+            try {
+                r = remote.connect();
+            } catch (Exception ignored) {
+            }
+            boolean ok = r != null;
+            runOnUiThread(() -> {
+                linkChecking = false;
+                if (!remote.paired()) {
+                    // the PC forgot us (removed in its tray menu)
+                    Toast.makeText(this, getString(R.string.pair_lost, remote.name()), Toast.LENGTH_LONG).show();
+                    setLink(LINK_NOT_PAIRED);
+                    return;
+                }
+                failures = 0;
+                setLink(ok ? LINK_ONLINE : LINK_OFFLINE);
+            });
+        }).start();
+    }
+
+    private void refreshPcQuietly() {
+        setLink(LINK_CHECKING);
+        new Thread(() -> {
+            Network wifi = Net.wifi(this);
+            if (wifi != null) {
+                try (DatagramSocket s = Net.openSocket(wifi)) {
+                    for (Net.Pc pc : Net.discover(this, s, wifi, p.phoneId(), p.pcIp())) {
+                        if (pc.id.equals(p.pcId())) p.setPc(pc);
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+            runOnUiThread(this::checkLink);
+        }).start();
+    }
+
+    /** A command got no answer. A few in a row: check whether the PC is still there. */
+    void callFailed() {
+        if (++failures >= 3 && link == LINK_ONLINE && !linkChecking) checkLink();
+    }
+
+    void callOk() {
+        failures = 0;
+    }
+
+    void markOffline() {
+        setLink(LINK_OFFLINE);
+    }
+
+    private void setLink(int s) {
+        boolean changed = s != link;
+        link = s;
+        if (changed && s != LINK_ONLINE) control.onLinkLost();
+        control.render();
+        media.render();
+        refreshPairCard();
+    }
+
+    void renderStatusLine(TextView tv, ImageView dot) {
+        String name = remote.name();
+        int color = R.color.text3;
+        String text;
+        switch (link) {
+            case LINK_ONLINE: text = getString(R.string.link_online, name); color = R.color.green; break;
+            case LINK_CHECKING: text = getString(R.string.link_checking, name); color = R.color.orange; break;
+            case LINK_OFFLINE: text = getString(R.string.link_offline, name); color = R.color.red; break;
+            case LINK_NOT_PAIRED: text = getString(R.string.link_not_paired, name); break;
+            case LINK_OLD_PC: text = getString(R.string.link_old, name); break;
+            default: text = getString(R.string.link_no_pc);
+        }
+        tv.setText(text);
+        dot.setImageTintList(ColorStateList.valueOf(getColor(color)));
+    }
+
+    void fillConnectCard(View card, int icon) {
+        String name = remote.name();
+        switch (link) {
+            case LINK_NO_PC:
+                Ui.connectCard(card, R.drawable.ic_computer, getString(R.string.conn_no_pc), getString(R.string.conn_no_pc_body),
+                        getString(R.string.conn_open_settings), v -> selectTab(TAB_SETTINGS), false, null);
+                break;
+            case LINK_OLD_PC:
+                Ui.connectCard(card, R.drawable.ic_computer, getString(R.string.conn_old, name), getString(R.string.conn_old_body),
+                        getString(R.string.conn_check_again), v -> {
+                            ctlRefreshed = false;
+                            checkLink();
+                        }, false, null);
+                break;
+            case LINK_NOT_PAIRED:
+                Ui.connectCard(card, icon, getString(R.string.conn_pair, name), getString(R.string.conn_pair_body),
+                        getString(R.string.pair), v -> startPair(), false, null);
+                break;
+            case LINK_CHECKING:
+                Ui.connectCard(card, icon, getString(R.string.link_checking, name), getString(R.string.conn_checking_body),
+                        null, null, false, null);
+                break;
+            default:
+                Ui.connectCard(card, R.drawable.ic_wifi_off, getString(R.string.conn_offline, name), getString(R.string.conn_offline_body),
+                        getString(R.string.conn_retry), v -> checkLink(), remote.canWake(), v -> wake());
+        }
+    }
+
+    private void wake() {
+        new Thread(() -> {
+            boolean sent = remote.wake();
+            runOnUiThread(() -> {
+                Toast.makeText(this, sent ? getString(R.string.wake_sent, remote.name()) : getString(R.string.wake_failed),
+                        Toast.LENGTH_LONG).show();
+                if (sent) {
+                    // a PC needs a while to wake up and join the network
+                    handler.postDelayed(this::checkLink, 6000);
+                    handler.postDelayed(this::checkLink, 15000);
+                    handler.postDelayed(this::checkLink, 30000);
+                }
+            });
+        }).start();
+    }
+
+    // ---------- pairing ----------
+
+    private void startPair() {
+        if (p.pcId() == null) {
+            selectTab(TAB_SETTINGS);
+            Toast.makeText(this, R.string.conn_no_pc_body, Toast.LENGTH_LONG).show();
+            return;
+        }
+        AlertDialog d = new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.pair_dialog_title, remote.name()))
+                .setMessage(getString(R.string.pair_waiting, remote.name()))
+                .setNegativeButton(android.R.string.cancel, (x, w) -> remote.cancelPair())
+                .setCancelable(false)
+                .show();
+        remote.pair(new Remote.PairListener() {
+            @Override
+            public void code(String code) {
+                if (!d.isShowing()) return;
+                // the code big and bold, easy to compare from a distance
+                String msg = getString(R.string.pair_code, remote.name(), code);
+                android.text.SpannableString sp = new android.text.SpannableString(msg);
+                int at = msg.lastIndexOf(code);
+                if (at >= 0) {
+                    sp.setSpan(new android.text.style.RelativeSizeSpan(2.2f), at, at + code.length(), 0);
+                    sp.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), at, at + code.length(), 0);
+                    sp.setSpan(new android.text.style.ForegroundColorSpan(getColor(R.color.accent)), at, at + code.length(), 0);
+                }
+                d.setMessage(sp);
+            }
+
+            @Override
+            public void done(boolean ok, String error) {
+                if (d.isShowing()) d.dismiss();
+                if (ok) {
+                    Toast.makeText(MainActivity.this, getString(R.string.pair_ok, remote.name()), Toast.LENGTH_LONG).show();
+                } else if (error != null && !isFinishing()) {
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle(R.string.pair_failed)
+                            .setMessage(error)
+                            .setPositiveButton(android.R.string.ok, null)
+                            .show();
+                }
+                refreshSetup();
+                checkLink();
+            }
+        });
+    }
+
+    private void refreshPairCard() {
+        TextView tv = findViewById(R.id.tvPair);
+        boolean paired = remote.paired();
+        String name = remote.name();
+        if (p.pcId() == null) {
+            tv.setText(getString(R.string.todo) + "  " + getString(R.string.find_none));
+            tv.setTextColor(getColor(R.color.todo));
+        } else {
+            mark(R.id.tvPair, paired, paired ? getString(R.string.pair_status_ok, name) : getString(R.string.pair_status_no, name));
+        }
+        ((Button) findViewById(R.id.btnPair)).setText(paired ? R.string.pair_again : R.string.pair);
+        findViewById(R.id.btnPair).setEnabled(p.pcId() != null);
+        findViewById(R.id.btnUnpair).setVisibility(paired ? View.VISIBLE : View.GONE);
+    }
+
+    // ---------- mirroring ----------
+
     private void renderSession() {
         TextView status = findViewById(R.id.tvStatus);
+        TextView sub = findViewById(R.id.tvMirrorPc);
         Button btn = findViewById(R.id.btnToggle);
         String d = MirrorService.detail;
+        String pc = p.pcName();
+        String subText = pc != null ? getString(R.string.mirror_to, pc) : getString(R.string.find_none);
+        boolean active = false;
         switch (MirrorService.state) {
             case MirrorService.SEARCHING:
                 status.setText(R.string.st_searching);
+                active = true;
                 break;
             case MirrorService.CONNECTING:
                 status.setText(getString(R.string.st_connecting, d));
+                active = true;
                 break;
             case MirrorService.APPROVAL:
-                status.setText(getString(R.string.st_approval, d) + "\n" + getString(R.string.st_approval_text));
+                status.setText(getString(R.string.st_approval, d));
+                subText = getString(R.string.st_approval_text);
+                active = true;
                 break;
             case MirrorService.MIRRORING:
-                String text = getString(R.string.st_mirroring, d);
-                if (!p.video()) text += "\n" + getString(R.string.notif_no_video);
-                status.setText(text);
+                status.setText(getString(R.string.st_mirroring, d));
+                subText = p.video() ? getString(R.string.st_mirroring_sub) : getString(R.string.notif_no_video);
+                active = true;
                 break;
             default:
-                status.setText(d.isEmpty() ? getString(R.string.st_idle) : getString(R.string.st_last_error, d));
+                status.setText(R.string.st_idle);
+                if (!d.isEmpty()) subText = getString(R.string.st_last_error, d);
         }
-        btn.setText(MirrorService.state == MirrorService.IDLE ? R.string.start : R.string.stop);
+        sub.setText(subText);
+        btn.setText(active ? R.string.stop : R.string.start);
+        btn.setBackgroundResource(active ? R.drawable.btn_danger : R.drawable.btn_primary);
+        btn.setTextColor(getColor(active ? R.color.red : R.color.on_accent));
+        ((ImageView) findViewById(R.id.ivMirror)).setImageTintList(ColorStateList.valueOf(
+                getColor(MirrorService.state == MirrorService.MIRRORING ? R.color.green : R.color.accent)));
     }
 
     private void refreshSetup() {
@@ -192,6 +523,8 @@ public class MainActivity extends Activity {
         boolean notif = notificationsAllowed();
         mark(R.id.tvNotif, true, getString(notif ? R.string.notif_on : R.string.notif_tile_only));
         ((Button) findViewById(R.id.btnNotif)).setText(notif ? R.string.notif_turn_off : R.string.notif_turn_on);
+        refreshPairCard();
+        control.applySettings();
     }
 
     private void mark(int id, boolean ok, String text) {
@@ -227,7 +560,6 @@ public class MainActivity extends Activity {
                 .show();
     }
 
-    /** Searches the network; {@code knownIp} is asked first, directly (works through VPNs). */
     private String updateTag;
 
     /** Shows the update card if GitHub has a newer release (asks GitHub at most once an hour). */
@@ -275,6 +607,7 @@ public class MainActivity extends Activity {
                 if (finalTag != null) {
                     ((TextView) findViewById(R.id.tvUpdate)).setText(getString(R.string.update_available,
                             Updater.version(finalTag), Updater.currentVersion(this)));
+                    selectTab(TAB_MIRROR);
                 } else {
                     Toast.makeText(this, getString(R.string.update_latest, Updater.currentVersion(this)),
                             Toast.LENGTH_SHORT).show();
@@ -312,6 +645,7 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+    /** Searches the network; {@code knownIp} is asked first, directly (works through VPNs). */
     private void findPcs(String knownIp) {
         TextView tv = findViewById(R.id.tvPc);
         tv.setText(R.string.find_searching);
@@ -347,20 +681,26 @@ public class MainActivity extends Activity {
         Net.Pc chosen = pcs.get(0);
         for (Net.Pc x : pcs) if (x.id.equals(p.pcId())) chosen = x;
         p.setPc(chosen);
+        remote.setBoot(chosen.boot);
         for (int i = 0; i < pcs.size(); i++) {
             Net.Pc pc = pcs.get(i);
             RadioButton rb = new RadioButton(this);
             rb.setId(View.generateViewId());
             rb.setText(pc.name + "  (" + pc.addr.getAddress().getHostAddress() + ")");
+            rb.setTextColor(getColor(R.color.text));
             rb.setTag(pc);
-            group.addView(rb);
+            group.addView(rb, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 44)));
             if (pc.id.equals(p.pcId())) rb.setChecked(true);
         }
         group.setOnCheckedChangeListener((g, checkedId) -> {
-            p.setPc((Net.Pc) g.findViewById(checkedId).getTag());
+            Net.Pc pc = (Net.Pc) g.findViewById(checkedId).getTag();
+            p.setPc(pc);
+            remote.setBoot(pc.boot);
             refreshSetup();
+            checkLink();
         });
         refreshSetup();
+        checkLink();
     }
 
     private void checkRoot() {
@@ -409,7 +749,7 @@ public class MainActivity extends Activity {
 
     private void spinner(int id, int entries, int values, String key, String current) {
         Spinner s = findViewById(id);
-        ArrayAdapter<CharSequence> a = ArrayAdapter.createFromResource(this, entries, android.R.layout.simple_spinner_item);
+        ArrayAdapter<CharSequence> a = ArrayAdapter.createFromResource(this, entries, R.layout.spinner_item);
         a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         s.setAdapter(a);
         String[] vals = getResources().getStringArray(values);
@@ -418,6 +758,7 @@ public class MainActivity extends Activity {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int pos, long rowId) {
                 p.put(key, vals[pos]);
+                if (control != null) control.applySettings();
             }
 
             @Override
@@ -429,6 +770,9 @@ public class MainActivity extends Activity {
     private void toggle(int id, String key, boolean current) {
         Switch sw = findViewById(id);
         sw.setChecked(current);
-        sw.setOnCheckedChangeListener((b, on) -> p.put(key, on));
+        sw.setOnCheckedChangeListener((b, on) -> {
+            p.put(key, on);
+            if (control != null) control.applySettings();
+        });
     }
 }

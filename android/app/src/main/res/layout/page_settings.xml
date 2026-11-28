@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" style="@style/Page">
+
+    <LinearLayout style="@style/PageContent">
+
+        <TextView style="@style/Title" android:layout_marginBottom="8dp" android:text="@string/tab_settings" />
+
+        <!-- the PC: found by searching, then paired for control -->
+        <TextView style="@style/Section" android:layout_marginTop="8dp" android:text="@string/pc_section" />
+        <LinearLayout style="@style/Card">
+            <TextView style="@style/StepTitle" android:text="@string/step_find" />
+            <TextView android:id="@+id/tvPc" style="@style/Status" />
+            <TextView style="@style/Body" android:text="@string/step_find_body" />
+            <RadioGroup
+                android:id="@+id/pcGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+                <Button android:id="@+id/btnFind" style="@style/Action" android:text="@string/search" />
+                <Button android:id="@+id/btnAddress" style="@style/Action" android:text="@string/enter_address" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout style="@style/Card">
+            <TextView style="@style/StepTitle" android:text="@string/pair_title" />
+            <TextView android:id="@+id/tvPair" style="@style/Status" />
+            <TextView style="@style/Body" android:text="@string/pair_body" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+                <Button android:id="@+id/btnPair" style="@style/Action" android:text="@string/pair" />
+                <Button android:id="@+id/btnUnpair" style="@style/Action" android:text="@string/unpair" android:textColor="@color/red" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView style="@style/Section" android:text="@string/ctl_settings" />
+        <LinearLayout style="@style/List">
+            <LinearLayout style="@style/Row">
+                <TextView style="@style/RowLabel" android:text="@string/set_seek" />
+                <Spinner android:id="@+id/spSeek" style="@style/Choice" />
+            </LinearLayout>
+            <LinearLayout style="@style/Row">
+                <TextView style="@style/RowLabel" android:text="@string/set_speed" />
+                <Spinner android:id="@+id/spSpeed" style="@style/Choice" />
+            </LinearLayout>
+            <Switch android:id="@+id/swNatural" style="@style/Toggle" android:text="@string/set_natural" />
+            <Switch android:id="@+id/swNavSwipe" style="@style/Toggle" android:text="@string/set_nav_swipe" />
+            <Switch android:id="@+id/swHaptics" style="@style/Toggle" android:text="@string/set_haptics" />
+        </LinearLayout>
+
+        <TextView style="@style/Section" android:text="@string/setup" />
+
+        <LinearLayout style="@style/Card">
+            <TextView style="@style/StepTitle" android:text="@string/step_pc" />
+            <TextView style="@style/Body" android:text="@string/step_pc_body" />
+            <Button android:id="@+id/btnDownload" style="@style/Action" android:text="@string/open_download" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/Card">
+            <TextView style="@style/StepTitle" android:text="@string/step_access" />
+            <TextView android:id="@+id/tvRoot" style="@style/Status" />
+            <TextView android:id="@+id/tvWss" style="@style/Status" />
+            <TextView style="@style/Label" android:text="@string/mode_label" />
+            <Spinner android:id="@+id/spMode" style="@style/Choice" android:layout_width="match_parent" />
+            <TextView style="@style/Body" android:text="@string/access_root_body" />
+            <Button android:id="@+id/btnRoot" style="@style/Action" android:text="@string/check_root" />
+            <TextView style="@style/Body" android:layout_marginTop="8dp" android:text="@string/access_wss_body" />
+            <TextView
+                android:id="@+id/tvCommand"
+                style="@style/Body"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_input"
+                android:fontFamily="monospace"
+                android:padding="10dp"
+                android:textColor="@color/text"
+                android:textSize="13sp"
+                android:textIsSelectable="true" />
+            <Button android:id="@+id/btnCopy" style="@style/Action" android:text="@string/copy_command" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/Card">
+            <TextView style="@style/StepTitle" android:text="@string/step_dev" />
+            <TextView style="@style/Body" android:text="@string/step_dev_body" />
+            <Button android:id="@+id/btnDev" style="@style/Action" android:text="@string/open_dev" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/Card">
+            <TextView style="@style/StepTitle" android:text="@string/step_tile" />
+            <TextView android:id="@+id/tvTile" style="@style/Status" />
+            <TextView style="@style/Body" android:text="@string/step_tile_body" />
+            <Button android:id="@+id/btnTile" style="@style/Action" android:text="@string/add_tile" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/Card">
+            <TextView style="@style/StepTitle" android:text="@string/step_notif" />
+            <TextView android:id="@+id/tvNotif" style="@style/Status" />
+            <TextView style="@style/Body" android:text="@string/step_notif_body" />
+            <Button android:id="@+id/btnNotif" style="@style/Action" android:text="@string/allow" />
+        </LinearLayout>
+
+        <TextView style="@style/Section" android:text="@string/how" />
+        <LinearLayout style="@style/Card">
+            <TextView style="@style/Body" android:layout_marginTop="0dp" android:text="@string/how_body" />
+        </LinearLayout>
+
+        <TextView style="@style/Section" android:text="@string/trouble" />
+        <LinearLayout style="@style/Card">
+            <TextView style="@style/Body" android:layout_marginTop="0dp" android:text="@string/trouble_body" />
+            <TextView style="@style/Body" android:layout_marginTop="12dp" android:text="@string/report_body" />
+            <Button android:id="@+id/btnReport" style="@style/Action" android:text="@string/copy_report" />
+            <Button android:id="@+id/btnIssue" style="@style/Action" android:text="@string/report_bug" />
+            <Button android:id="@+id/btnGithub" style="@style/Action" android:text="@string/github" />
+        </LinearLayout>
+
+        <TextView style="@style/Section" android:text="@string/about" />
+        <LinearLayout style="@style/List">
+            <LinearLayout style="@style/Row">
+                <TextView android:id="@+id/tvVersion" style="@style/RowLabel" />
+                <Button android:id="@+id/btnCheckUpdates" style="@style/Action" android:text="@string/check_updates" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

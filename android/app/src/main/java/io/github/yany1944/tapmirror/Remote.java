@@ -1,0 +1,478 @@
+package io.github.yany1944.tapmirror;
+
+import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.LinkAddress;
+import android.net.LinkProperties;
+import android.net.Network;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.security.KeyPair;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
+
+/**
+ * Remote control of the paired PC: sealed commands over the same UDP port as mirroring
+ * (see docs/protocol.md). No connection is kept: each command goes on its own, and the
+ * PC answers it. Call {@link #call} off the main thread.
+ */
+final class Remote {
+    private static final String TAG = "TapMirror";
+    private static Remote instance;
+
+    interface PairListener {
+        void code(String code);
+        void done(boolean ok, String error);
+    }
+
+    private final Context app;
+    private final Prefs p;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final ExecutorService pool = Executors.newFixedThreadPool(3);
+    // realtime input in order, never waiting for answers
+    private final ExecutorService input = Executors.newSingleThreadExecutor();
+    private final Map<Long, LinkedBlockingQueue<Net.Msg>> waiting = new ConcurrentHashMap<>();
+    private final AtomicLong seq;
+
+    private DatagramSocket sock;
+    private Network boundTo;
+    private long checkedNetAt;
+    private Thread receiver;
+
+    private volatile String boot;
+    private volatile Crypto.Keys keys;
+    private volatile String keysFor;
+
+    // pairing in progress
+    private volatile KeyPair pairKey;
+    private volatile Crypto.Keys pairKeys;
+    private volatile PairListener pairListener;
+    private volatile boolean pairDone;
+
+    /** Set when the PC said it doesn't know this phone (removed in its tray menu). */
+    volatile boolean unpaired;
+
+    static synchronized Remote get(Context c) {
+        if (instance == null) instance = new Remote(c.getApplicationContext());
+        return instance;
+    }
+
+    private Remote(Context c) {
+        app = c;
+        p = new Prefs(c);
+        // monotonic over app restarts too: the PC refuses numbers it has seen
+        seq = new AtomicLong(Math.max(System.currentTimeMillis() * 1000, p.sp.getLong("ctl_seq", 0)));
+        boot = p.pcBoot();
+    }
+
+    boolean paired() {
+        return keyFor(p.pcId()) != null;
+    }
+
+    private Crypto.Keys keyFor(String pcId) {
+        if (pcId == null) return null;
+        if (pcId.equals(keysFor) && keys != null) return keys;
+        String s = p.sp.getString("key_" + pcId, null);
+        if (s == null) return null;
+        try {
+            keys = new Crypto.Keys(Crypto.unb64(s));
+            keysFor = pcId;
+            return keys;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** The key of the chosen PC, for the screen stream; null if not paired. */
+    Crypto.Keys keys() {
+        return keyFor(p.pcId());
+    }
+
+    void forget() {
+        String id = p.pcId();
+        if (id != null) p.sp.edit().remove("key_" + id).apply();
+        keys = null;
+        keysFor = null;
+    }
+
+    // ---------- socket ----------
+
+    private synchronized DatagramSocket socket() throws Exception {
+        long now = System.currentTimeMillis();
+        if (sock != null && now - checkedNetAt < 3000) return sock;
+        checkedNetAt = now;
+        Network wifi = Net.wifi(app);
+        if (wifi == null) throw new IllegalStateException(app.getString(R.string.err_no_wifi));
+        if (sock != null && wifi.equals(boundTo)) return sock;
+        if (sock != null) sock.close();
+        sock = Net.openSocket(wifi);
+        boundTo = wifi;
+        DatagramSocket s = sock;
+        receiver = new Thread(() -> receive(s), "remote-rx");
+        receiver.setDaemon(true);
+        receiver.start();
+        return sock;
+    }
+
+    private InetSocketAddress pcAddr() throws Exception {
+        String ip = p.pcIp();
+        if (ip == null) throw new IllegalStateException(app.getString(R.string.ctl_no_pc));
+        return new InetSocketAddress(InetAddress.getByName(ip), Net.PC_PORT);
+    }
+
+    private void receive(DatagramSocket s) {
+        byte[] buf = new byte[65536];
+        while (!s.isClosed()) {
+            try {
+                DatagramPacket pk = new DatagramPacket(buf, buf.length);
+                s.receive(pk);
+                Net.Msg m = Net.Msg.parse(pk);
+                if (m != null) onMessage(m);
+            } catch (Exception e) {
+                if (s.isClosed()) return;
+            }
+        }
+    }
+
+    private void onMessage(Net.Msg m) {
+        switch (m.type) {
+            case "SEC": {
+                String pc = m.get("pc");
+                Crypto.Keys k = pairKeys != null && !pairDone ? pairKeys : keyFor(pc);
+                if (k == null) return;
+                byte[] plain = Crypto.open(k, Crypto.unb64(m.get("d")));
+                if (plain == null) return;
+                Net.Msg in = Net.Msg.parse(plain, 0, plain.length);
+                if (in == null) return;
+                if ("PAIROK".equals(in.type)) {
+                    onPairOk(pc, in);
+                    return;
+                }
+                long re;
+                try {
+                    re = Long.parseLong(in.get("re"));
+                } catch (NumberFormatException e) {
+                    return;
+                }
+                LinkedBlockingQueue<Net.Msg> q = waiting.get(re);
+                if (q != null) q.offer(in);
+                else if ("ERR".equals(in.type)) fixFrom(in); // an answer to a command nobody waits for
+                break;
+            }
+            case "UNPAIRED":
+                if (m.get("pc").equals(p.pcId())) {
+                    Log.i(TAG, "PC doesn't know this phone any more");
+                    unpaired = true;
+                    forget();
+                }
+                break;
+            case "PAIRKEY":
+                onPairKey(m);
+                break;
+            case "PAIRNO": {
+                PairListener l = pairListener;
+                if (l != null && !pairDone) {
+                    pairDone = true;
+                    main.post(() -> l.done(false, app.getString(R.string.pair_refused)));
+                }
+                break;
+            }
+        }
+    }
+
+    /** ERR boot: the PC restarted. ERR seq: our number is behind. Both are fixed for the next command. */
+    private boolean fixFrom(Net.Msg in) {
+        String err = in.get("err");
+        if ("boot".equals(err) && !in.get("boot").isEmpty()) {
+            boot = in.get("boot");
+            p.sp.edit().putString("pc_boot", boot).apply();
+            return true;
+        }
+        if ("seq".equals(err)) {
+            try {
+                long last = Long.parseLong(in.get("last"));
+                seq.accumulateAndGet(last + 1, Math::max);
+            } catch (NumberFormatException ignored) {
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private byte[] sealed(long n, String type, String... kv) throws Exception {
+        Crypto.Keys k = keyFor(p.pcId());
+        if (k == null) throw new IllegalStateException(app.getString(R.string.ctl_not_paired));
+        String[] all = new String[kv.length + 4];
+        System.arraycopy(kv, 0, all, 0, kv.length);
+        all[kv.length] = "boot";
+        all[kv.length + 1] = boot == null ? "" : boot;
+        all[kv.length + 2] = "seq";
+        all[kv.length + 3] = Long.toString(n);
+        byte[] inner = Net.Msg.build(type, all);
+        return Net.Msg.build("SEC", "id", p.phoneId(), "d", Crypto.b64(Crypto.seal(k, inner)));
+    }
+
+    private long nextSeq() {
+        long n = seq.incrementAndGet();
+        if (n % 64 == 0) p.sp.edit().putLong("ctl_seq", n + 64).apply();
+        return n;
+    }
+
+    /** Realtime input (mouse, scroll): sent in order, no answer, no retry. */
+    void fire(String type, String... kv) {
+        input.execute(() -> {
+            try {
+                byte[] d = sealed(nextSeq(), type, kv);
+                Net.send(socket(), pcAddr(), d);
+            } catch (Exception e) {
+                Log.w(TAG, "fire " + type + ": " + e);
+            }
+        });
+    }
+
+    /** A command that must keep its order with input (typing, keys): on the input thread, with retries. */
+    void ordered(String type, String... kv) {
+        input.execute(() -> {
+            try {
+                call(type, kv);
+            } catch (Exception e) {
+                Log.w(TAG, type + ": " + e);
+            }
+        });
+    }
+
+    /**
+     * Sends a command and waits for the answer. Blocking. Returns the answer, or null if the PC
+     * didn't answer (asleep, off, other network). Throws if not paired or no Wi-Fi.
+     */
+    Net.Msg call(String type, String... kv) throws Exception {
+        DatagramSocket s = socket();
+        InetSocketAddress to = pcAddr();
+        for (int round = 0; round < 3; round++) {
+            long n = nextSeq();
+            byte[] d = sealed(n, type, kv);
+            LinkedBlockingQueue<Net.Msg> q = new LinkedBlockingQueue<>();
+            waiting.put(n, q);
+            try {
+                Net.Msg r = null;
+                // same number on a repeat: the PC runs it once and sends the saved answer again
+                for (int attempt = 0; attempt < 3 && r == null; attempt++) {
+                    Net.send(s, to, d);
+                    r = q.poll(attempt == 0 ? 500 : 800, TimeUnit.MILLISECONDS);
+                }
+                if (r == null) return null;
+                if ("ERR".equals(r.type) && fixFrom(r)) continue; // fixed: send again with a new number
+                unpaired = false;
+                return r;
+            } finally {
+                waiting.remove(n);
+            }
+        }
+        return null;
+    }
+
+    interface Done {
+        void done(Net.Msg reply, String error);
+    }
+
+    /** {@link #call} on a background thread; the result comes on the main thread. */
+    void async(Done cb, String type, String... kv) {
+        pool.execute(() -> {
+            Net.Msg r = null;
+            String err = null;
+            try {
+                r = call(type, kv);
+                if (r == null) err = app.getString(R.string.ctl_no_answer, name());
+                else if ("ERR".equals(r.type)) err = r.get("msg").isEmpty() ? app.getString(R.string.ctl_failed) : r.get("msg");
+            } catch (Exception e) {
+                err = e.getMessage() != null ? e.getMessage() : e.toString();
+            }
+            Net.Msg fr = r;
+            String fe = err;
+            if (cb != null) main.post(() -> cb.done(fr, fe));
+        });
+    }
+
+    String name() {
+        String n = p.pcName();
+        return n == null ? "PC" : n;
+    }
+
+    /**
+     * Checks that the PC answers. If not, looks for it on the network (its address may have changed)
+     * and asks again. Blocking.
+     */
+    Net.Msg connect() throws Exception {
+        Net.Msg r = call("PING");
+        if (r != null) {
+            saveMacs(r.get("mac"));
+            return r;
+        }
+        Network wifi = Net.wifi(app);
+        if (wifi == null) return null;
+        try (DatagramSocket ds = Net.openSocket(wifi)) {
+            for (Net.Pc pc : Net.discover(app, ds, wifi, p.phoneId(), p.pcIp())) {
+                if (pc.id.equals(p.pcId())) {
+                    p.setPc(pc);
+                    boot = pc.boot;
+                    r = call("PING");
+                    if (r != null) saveMacs(r.get("mac"));
+                    return r;
+                }
+            }
+        }
+        return null;
+    }
+
+    private void saveMacs(String macs) {
+        if (macs != null && !macs.isEmpty()) p.put("pc_macs", macs);
+    }
+
+    void setBoot(String b) {
+        if (b != null && !b.isEmpty()) boot = b;
+    }
+
+    // ---------- pairing ----------
+
+    /** Pairs with the chosen PC. The listener hears on the main thread: first the code, then the result. */
+    void pair(PairListener l) {
+        pairListener = l;
+        pairDone = false;
+        pairKeys = null;
+        pendingSecret = null;
+        pool.execute(() -> {
+            try {
+                pairKey = Crypto.newPair();
+                byte[] mine = Crypto.raw(pairKey.getPublic());
+                byte[] req = Net.Msg.build("PAIR", "id", p.phoneId(), "name", android.os.Build.MODEL, "pub", Crypto.b64(mine));
+                DatagramSocket s = socket();
+                InetSocketAddress to = pcAddr();
+                long end = System.currentTimeMillis() + 120_000;
+                while (!pairDone && System.currentTimeMillis() < end) {
+                    // repeat until the PC has our key; after that only its answer is missing
+                    if (pairKeys == null) Net.send(s, to, req);
+                    Thread.sleep(pairKeys == null ? 1200 : 300);
+                }
+                if (!pairDone) {
+                    pairDone = true;
+                    main.post(() -> l.done(false, app.getString(R.string.pair_timeout)));
+                }
+            } catch (Exception e) {
+                pairDone = true;
+                String msg = e.getMessage() != null ? e.getMessage() : e.toString();
+                main.post(() -> l.done(false, msg));
+            }
+        });
+    }
+
+    void cancelPair() {
+        pairDone = true;
+        pairListener = null;
+    }
+
+    private void onPairKey(Net.Msg m) {
+        PairListener l = pairListener;
+        if (l == null || pairDone || pairKeys != null || pairKey == null) return;
+        if (!m.get("pc").equals(p.pcId())) return;
+        try {
+            byte[] pcRaw = Crypto.unb64(m.get("pub"));
+            byte[] secret = Crypto.secret(pairKey, pcRaw);
+            pendingSecret = Crypto.b64(secret);
+            pairKeys = new Crypto.Keys(secret);
+            String code = Crypto.code(Crypto.raw(pairKey.getPublic()), pcRaw);
+            main.post(() -> l.code(code.substring(0, 3) + " " + code.substring(3)));
+        } catch (Exception e) {
+            Log.w(TAG, "bad pairing key: " + e);
+        }
+    }
+
+    private volatile String pendingSecret;
+
+    private void onPairOk(String pcId, Net.Msg in) {
+        PairListener l = pairListener;
+        if (l == null || pairDone || pendingSecret == null || !pcId.equals(p.pcId())) return;
+        pairDone = true;
+        p.sp.edit().putString("key_" + pcId, pendingSecret).apply();
+        keys = null;
+        keysFor = null;
+        unpaired = false;
+        setBoot(in.get("boot"));
+        saveMacs(in.get("mac"));
+        main.post(() -> l.done(true, null));
+    }
+
+    // ---------- Wake-on-LAN ----------
+
+    /** Sends the magic packet for every MAC the PC reported, to the broadcast addresses. Blocking. */
+    boolean wake() {
+        String macs = p.sp.getString("pc_macs", "");
+        if (macs.isEmpty()) return false;
+        List<InetAddress> targets = new ArrayList<>();
+        try {
+            Network wifi = Net.wifi(app);
+            if (wifi != null) {
+                LinkProperties lp = app.getSystemService(ConnectivityManager.class).getLinkProperties(wifi);
+                if (lp != null) {
+                    for (LinkAddress la : lp.getLinkAddresses()) {
+                        if (!(la.getAddress() instanceof Inet4Address)) continue;
+                        byte[] a = la.getAddress().getAddress();
+                        int prefix = la.getPrefixLength();
+                        int v = ((a[0] & 0xff) << 24) | ((a[1] & 0xff) << 16) | ((a[2] & 0xff) << 8) | (a[3] & 0xff);
+                        int mask = prefix == 0 ? 0 : -1 << (32 - prefix);
+                        int b = v | ~mask;
+                        targets.add(InetAddress.getByAddress(new byte[]{(byte) (b >>> 24), (byte) (b >>> 16), (byte) (b >>> 8), (byte) b}));
+                    }
+                }
+            }
+            targets.add(InetAddress.getByName("255.255.255.255"));
+            DatagramSocket s = socket();
+            for (String mac : macs.split(",")) {
+                byte[] m = parseMac(mac);
+                if (m == null) continue;
+                byte[] pkt = new byte[102];
+                for (int i = 0; i < 6; i++) pkt[i] = (byte) 0xff;
+                for (int i = 0; i < 16; i++) System.arraycopy(m, 0, pkt, 6 + i * 6, 6);
+                for (int round = 0; round < 3; round++) {
+                    for (InetAddress t : targets) {
+                        Net.send(s, new InetSocketAddress(t, 9), pkt);
+                        Net.send(s, new InetSocketAddress(t, 7), pkt);
+                    }
+                }
+            }
+            return true;
+        } catch (Exception e) {
+            Log.w(TAG, "wake: " + e);
+            return false;
+        }
+    }
+
+    boolean canWake() {
+        return !p.sp.getString("pc_macs", "").isEmpty();
+    }
+
+    private static byte[] parseMac(String s) {
+        String h = s.replace(":", "").replace("-", "").trim();
+        if (h.length() != 12) return null;
+        byte[] b = new byte[6];
+        try {
+            for (int i = 0; i < 6; i++) b[i] = (byte) Integer.parseInt(h.substring(2 * i, 2 * i + 2), 16);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+        return b;
+    }
+}

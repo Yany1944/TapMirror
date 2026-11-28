@@ -6,6 +6,26 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-28
+
+### Added
+
+- Remote control of the PC from the phone, in two new tabs. Pair once (both screens show the same 6-digit code), then every command is encrypted with a key only the phone and the PC know. / Управление ПК с телефона на двух новых вкладках. Сопряжение делается один раз (на обоих экранах один и тот же 6-значный код), дальше каждая команда шифруется ключом, который знают только телефон и ПК.
+- PC tab: touchpad (tap to click, tap and hold to drag, two fingers to scroll, two-finger tap for right click), live keyboard, shortcut keys (Esc, arrows, Alt+Tab, Ctrl+C/V/Z, Win+D, Alt+F4 and more), lock, screen off, sleep, restart, shut down, quick apps, Wake-on-LAN for a sleeping PC. / Вкладка «ПК»: тачпад (касание — клик, касание и удержание — перетаскивание, два пальца — прокрутка, касание двумя — правый клик), клавиатура в реальном времени, горячие клавиши (Esc, стрелки, Alt+Tab, Ctrl+C/V/Z, Win+D, Alt+F4 и другие), блокировка, выключение экрана, сон, перезагрузка, выключение, быстрые приложения, пробуждение спящего ПК по Wake-on-LAN.
+- Media tab: what plays on the PC (title, artist, cover, app) through the Windows media controls, with a seek bar, play/pause, next/previous, jump back and forward by 5, 10, 15 or 30 seconds (Settings), and PC volume. Works with Spotify, browsers, YouTube, the Media Player and other apps that show in the Windows media overlay. / Вкладка «Медиа»: что играет на ПК (название, исполнитель, обложка, приложение) через медиа-панель Windows, с ползунком, паузой, переключением треков, перемоткой на 5, 10, 15 или 30 секунд (в настройках) и громкостью ПК. Работает со Spotify, браузерами, YouTube, Медиаплеером и другими приложениями, которые видны в медиа-панели Windows.
+- Touchpad with the gestures of a Windows laptop: inertial two-finger scrolling (speed follows the touchpad speed), pinch to zoom, two-finger sideways swipe for Back/Forward in browsers and Explorer (can be turned off in Settings), three-finger swipes (app switcher, Task View, desktop), four-finger swipes between virtual desktops, three- and four-finger taps. / Тачпад с жестами ноутбука на Windows: инерционная прокрутка двумя пальцами (скорость как у тачпада), масштаб щипком, свайп двумя пальцами вбок — назад/вперёд в браузерах и проводнике (выключается в настройках), свайпы тремя пальцами (переключение приложений, представление задач, рабочий стол), свайпы четырьмя пальцами между рабочими столами, касания тремя и четырьмя пальцами.
+- Window manager on the PC tab: the windows Alt+Tab shows, with icons; tap one to bring it to the front, or minimize it, close it or end its task. / Менеджер окон на вкладке «ПК»: окна как в Alt+Tab, с иконками; касание выводит окно на передний план, также можно свернуть, закрыть или завершить задачу.
+- Screen mode on the PC tab: the PC screen on the phone, controlled by touching it (tap clicks there, long press right-clicks, drag drags, two fingers scroll, pinch zooms the picture), with a full-screen landscape view. The picture runs only while it is on screen, and is encrypted. The firewall rule now also allows TCP for it. / Режим «Экран» на вкладке «ПК»: экран ПК на телефоне с управлением касанием (касание - клик в этом месте, долгое - правый клик, перетаскивание, прокрутка двумя пальцами, масштаб щипком) и полноэкранный режим. Изображение передаётся только пока его видно и зашифровано. Правило брандмауэра теперь разрешает и TCP.
+- Power, Windows and Quick apps on the PC tab fold up with a tap on their header; folded blocks aren't asked from the PC. / Блоки «Питание», «Окна» и «Быстрые приложения» на вкладке «ПК» сворачиваются касанием заголовка; свёрнутые блоки не запрашиваются у ПК.
+- Volume on the Media tab: the PC's overall volume, and an arrow that opens every app with sound, each with its own slider and mute (like the Windows Volume Mixer). / Громкость на вкладке «Медиа»: общая громкость ПК и стрелка, которая открывает все приложения со звуком, у каждого свой ползунок и отключение звука (как микшер громкости Windows).
+- "Send to PC" in the Android share menu: a link opens in the PC's browser, other text goes to the PC's clipboard. / «Отправить на ПК» в меню «Поделиться»: ссылка открывается в браузере на ПК, другой текст попадает в буфер обмена ПК.
+- PC tray menu: "Quick apps for the phone…" opens the list of apps the phone may start (`%APPDATA%\TapMirror\apps.txt`). / В меню в трее: «Quick apps for the phone…» открывает список приложений, которые может запускать телефон.
+
+### Changed
+
+- New look for the phone app: four tabs at the bottom (Mirror, PC, Media, Settings), grouped cards, light and dark themes. The setup checklist moved to Settings. / Новый вид приложения: четыре вкладки внизу (Экран, ПК, Медиа, Настройки), сгруппированные карточки, светлая и тёмная темы. Чек-лист настройки переехал в «Настройки».
+- The PC app needs Windows 10 version 1809 or newer for the Media tab; mirroring works as before. / Для вкладки «Медиа» нужна Windows 10 1809 или новее; трансляция работает как раньше.
+
 ## [0.1.2] - 2026-10-29
 
 ### Added

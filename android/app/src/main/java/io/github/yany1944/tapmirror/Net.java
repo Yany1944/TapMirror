@@ -59,7 +59,13 @@ final class Net {
         }
 
         static Msg parse(DatagramPacket p) {
-            String s = new String(p.getData(), p.getOffset(), p.getLength(), StandardCharsets.UTF_8);
+            Msg m = parse(p.getData(), p.getOffset(), p.getLength());
+            if (m != null) m.from = (InetSocketAddress) p.getSocketAddress();
+            return m;
+        }
+
+        static Msg parse(byte[] data, int off, int len) {
+            String s = new String(data, off, len, StandardCharsets.UTF_8);
             String[] parts = s.trim().split(" ");
             if (parts.length < 2 || !MAGIC.equals(parts[0])) return null;
             Map<String, String> kv = new LinkedHashMap<>();
@@ -71,9 +77,7 @@ final class Net {
                 } catch (IllegalArgumentException ignored) {
                 }
             }
-            Msg m = new Msg(parts[1], kv);
-            m.from = (InetSocketAddress) p.getSocketAddress();
-            return m;
+            return new Msg(parts[1], kv);
         }
     }
 
@@ -81,6 +85,9 @@ final class Net {
         final String id;
         final String name;
         final InetSocketAddress addr;
+        /** Remote control: supported (TapMirror 0.2+), the PC's start id, its MACs for Wake-on-LAN. */
+        boolean ctl;
+        String boot = "", macs = "";
 
         Pc(String id, String name, InetSocketAddress addr) {
             this.id = id;
@@ -173,7 +180,11 @@ final class Net {
                 Msg m = Msg.parse(p);
                 if (m != null && "HI".equals(m.type) && !m.get("pc").isEmpty()) {
                     Log.i(TAG, "PC " + m.get("name") + " at " + m.from);
-                    found.put(m.get("pc"), new Pc(m.get("pc"), m.get("name"), m.from));
+                    Pc pc = new Pc(m.get("pc"), m.get("name"), m.from);
+                    pc.ctl = "1".equals(m.get("ctl"));
+                    pc.boot = m.get("boot");
+                    pc.macs = m.get("mac");
+                    found.put(m.get("pc"), pc);
                     // a PC usually answers within a few ms; give others a short moment too
                     end = Math.min(end, System.currentTimeMillis() + 400);
                 }

@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" style="@style/Page">
+
+    <LinearLayout style="@style/PageContent">
+
+        <TextView style="@style/Title" android:text="@string/tab_mirror" />
+        <TextView style="@style/Subtitle" android:text="@string/tagline" />
+
+        <!-- shown when a newer release is on GitHub -->
+        <LinearLayout
+            android:id="@+id/cardUpdate"
+            style="@style/Card"
+            android:visibility="gone">
+            <TextView android:id="@+id/tvUpdate" style="@style/StepTitle" />
+            <TextView style="@style/Body" android:text="@string/update_body" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+                <Button android:id="@+id/btnUpdate" style="@style/Action" android:text="@string/update" />
+                <Button android:id="@+id/btnWhatsNew" style="@style/Action" android:text="@string/whats_new" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- status -->
+        <LinearLayout
+            style="@style/Card"
+            android:gravity="center_horizontal"
+            android:paddingTop="28dp"
+            android:paddingBottom="20dp">
+
+            <FrameLayout
+                android:id="@+id/mirrorIconBox"
+                android:layout_width="96dp"
+                android:layout_height="96dp"
+                android:background="@drawable/bg_icon_circle">
+                <ImageView
+                    android:id="@+id/ivMirror"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:layout_gravity="center"
+                    android:src="@drawable/ic_cast"
+                    android:tint="@color/accent"
+                    android:importantForAccessibility="no" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/tvStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:gravity="center"
+                android:textColor="@color/text"
+                android:textSize="20sp"
+                android:fontFamily="sans-serif-medium" />
+
+            <TextView
+                android:id="@+id/tvMirrorPc"
+                style="@style/Body"
+                android:gravity="center" />
+
+            <Button
+                android:id="@+id/btnToggle"
+                style="@style/BtnPrimary"
+                android:layout_marginTop="20dp"
+                android:text="@string/start" />
+        </LinearLayout>
+
+        <TextView style="@style/Section" android:text="@string/settings" />
+
+        <LinearLayout style="@style/List">
+            <LinearLayout style="@style/Row">
+                <TextView style="@style/RowLabel" android:text="@string/set_size" />
+                <Spinner android:id="@+id/spSize" style="@style/Choice" />
+            </LinearLayout>
+            <LinearLayout style="@style/Row">
+                <TextView style="@style/RowLabel" android:text="@string/set_bitrate" />
+                <Spinner android:id="@+id/spBitrate" style="@style/Choice" />
+            </LinearLayout>
+            <LinearLayout style="@style/Row">
+                <TextView style="@style/RowLabel" android:text="@string/set_fps" />
+                <Spinner android:id="@+id/spFps" style="@style/Choice" />
+            </LinearLayout>
+            <LinearLayout style="@style/Row">
+                <TextView style="@style/RowLabel" android:text="@string/set_codec" />
+                <Spinner android:id="@+id/spCodec" style="@style/Choice" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView style="@style/Section" android:text="@string/set_section_av" />
+
+        <LinearLayout style="@style/List">
+            <Switch android:id="@+id/swVideo" style="@style/Toggle" android:text="@string/set_video" />
+            <Switch android:id="@+id/swAudio" style="@style/Toggle" android:text="@string/set_audio" />
+            <Switch android:id="@+id/swScreenOff" style="@style/Toggle" android:text="@string/set_screen_off" />
+            <Switch android:id="@+id/swAwake" style="@style/Toggle" android:text="@string/set_awake" />
+        </LinearLayout>
+
+        <TextView style="@style/Section" android:text="@string/set_after" />
+
+        <LinearLayout style="@style/List">
+            <LinearLayout style="@style/Row">
+                <Spinner
+                    android:id="@+id/spAfter"
+                    style="@style/Choice"
+                    android:layout_width="match_parent" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

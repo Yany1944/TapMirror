@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the PC screen filling the phone, in landscape -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FF000000">
+
+    <io.github.yany1944.tapmirror.ScreenView
+        android:id="@+id/screenView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <io.github.yany1944.tapmirror.TouchpadView
+        android:id="@+id/screenPad"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <TextView
+        android:id="@+id/tvScreenState"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center"
+        android:padding="20dp"
+        android:textColor="#FFAEAEB2"
+        android:textSize="15sp" />
+
+    <LinearLayout
+        android:id="@+id/bottomBar"
+        android:layout_width="460dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="14dp"
+        android:orientation="vertical">
+        <EditText
+            android:id="@+id/etType"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginBottom="8dp"
+            android:background="@drawable/btn_overlay_pill"
+            android:hint="@string/kb_hint"
+            android:imeOptions="actionSend|flagNoExtractUi|flagNoFullscreen"
+            android:importantForAutofill="no"
+            android:inputType="textCapSentences"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:textColor="#FFFFFFFF"
+            android:textColorHint="#99FFFFFF"
+            android:textSize="15sp"
+            android:visibility="gone" />
+        <include
+            android:id="@+id/screenPanel"
+            layout="@layout/part_screen_panel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+    </LinearLayout>
+
+    <ImageButton
+        android:id="@+id/btnClose"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_gravity="top|end"
+        android:layout_margin="12dp"
+        android:alpha="0.8"
+        android:background="@drawable/btn_overlay"
+        android:contentDescription="@string/scr_close"
+        android:padding="10dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_close"
+        android:tint="#FFFFFFFF" />
+</FrameLayout>

@@ -61,6 +61,7 @@ namespace TapMirror
                 try
                 {
                     Server.Start(ui);
+                    Remote.Start(ui);
                 }
                 catch (SocketException)
                 {
@@ -216,11 +217,8 @@ namespace TapMirror
             foreach (var kv in Config.Allowed)
             {
                 string id = kv.Key, name = kv.Value;
-                phones.DropDownItems.Add("Remove \"" + name + "\" (ask again next time)", null, (s, e) =>
-                {
-                    Config.Allowed.Remove(id);
-                    Config.Save();
-                });
+                string label = Config.HasKey(id) ? "Remove \"" + name + "\" (paired: unpair and ask again)" : "Remove \"" + name + "\" (ask again next time)";
+                phones.DropDownItems.Add(label, null, (s, e) => Config.RemovePhone(id));
             }
             foreach (var kv in Config.Blocked)
             {
@@ -233,6 +231,7 @@ namespace TapMirror
             }
             if (phones.DropDownItems.Count == 0) phones.DropDownItems.Add(new ToolStripMenuItem("No phones yet") { Enabled = false });
             m.Items.Add(phones);
+            m.Items.Add("Quick apps for the phone…", null, (s, e) => Remote.EditApps());
 
             var scrcpy = new ToolStripMenuItem("scrcpy");
             string dir = Tools.ScrcpyDir();

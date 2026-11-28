@@ -1,0 +1,375 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/ctlScroll"
+    style="@style/Page">
+
+    <LinearLayout
+        style="@style/PageContent"
+        android:descendantFocusability="beforeDescendants"
+        android:focusable="true"
+        android:focusableInTouchMode="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="bottom"
+            android:orientation="horizontal">
+            <TextView style="@style/Title" android:text="@string/tab_control" />
+            <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+            <ImageButton
+                android:id="@+id/btnCtlRefresh"
+                style="@style/RoundBtn"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginBottom="6dp"
+                android:padding="10dp"
+                android:src="@drawable/ic_restart"
+                android:contentDescription="@string/ctl_refresh" />
+        </LinearLayout>
+
+        <!-- PC name with a dot: green answers, grey doesn't -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <ImageView
+                android:id="@+id/ivCtlDot"
+                android:layout_width="8dp"
+                android:layout_height="8dp"
+                android:layout_marginEnd="8dp"
+                android:src="@drawable/dot"
+                android:tint="@color/text3"
+                android:importantForAccessibility="no" />
+            <TextView
+                android:id="@+id/tvCtlStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/text2"
+                android:textSize="15sp" />
+        </LinearLayout>
+
+        <include android:id="@+id/ctlConnect" layout="@layout/part_connect" android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/ctlBody"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:animateLayoutChanges="true"
+            android:orientation="vertical">
+
+            <!-- how to control: a touchpad, or the PC screen itself -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:background="@drawable/bg_input"
+                android:orientation="horizontal"
+                android:padding="3dp">
+                <TextView
+                    android:id="@+id/segPad"
+                    android:layout_width="0dp"
+                    android:layout_height="36dp"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:text="@string/mode_pad"
+                    android:textSize="15sp"
+                    android:fontFamily="sans-serif-medium" />
+                <TextView
+                    android:id="@+id/segScreen"
+                    android:layout_width="0dp"
+                    android:layout_height="36dp"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:text="@string/mode_screen"
+                    android:textSize="15sp"
+                    android:fontFamily="sans-serif-medium" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/padBox"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+            <!-- click buttons above the touchpad: easy to reach with the thumb while the other finger drags -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:id="@+id/clickRow"
+                android:layout_marginBottom="10dp"
+                android:orientation="horizontal">
+                <Button
+                    android:id="@+id/btnLeft"
+                    style="@style/BtnSoft"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="48dp"
+                    android:layout_marginEnd="5dp"
+                    android:text="@string/pad_left" />
+                <Button
+                    android:id="@+id/btnRight"
+                    style="@style/BtnSoft"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="5dp"
+                    android:text="@string/pad_right" />
+            </LinearLayout>
+
+            <!-- touchpad -->
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <io.github.yany1944.tapmirror.TouchpadView
+                    android:id="@+id/touchpad"
+                    android:layout_width="match_parent"
+                    android:layout_height="280dp"
+                    android:background="@drawable/card" />
+                <TextView
+                    android:id="@+id/tvPadHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="bottom"
+                    android:padding="14dp"
+                    android:gravity="center"
+                    android:text="@string/pad_hint"
+                    android:textColor="@color/text3"
+                    android:textSize="13sp" />
+            </FrameLayout>
+            </LinearLayout>
+
+            <!-- the PC screen: touch it to control -->
+            <LinearLayout
+                android:id="@+id/screenBox"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+                <FrameLayout
+                    android:id="@+id/screenFrame"
+                    android:layout_width="match_parent"
+                    android:layout_height="220dp"
+                    android:background="@drawable/bg_screen">
+                    <io.github.yany1944.tapmirror.ScreenView
+                        android:id="@+id/screenView"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent" />
+                    <io.github.yany1944.tapmirror.TouchpadView
+                        android:id="@+id/screenPad"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent" />
+                    <TextView
+                        android:id="@+id/tvScreenState"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:gravity="center"
+                        android:padding="20dp"
+                        android:textColor="#FFAEAEB2"
+                        android:textSize="14sp" />
+                    <ImageButton
+                        android:id="@+id/btnFullscreen"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:layout_gravity="bottom|end"
+                        android:layout_margin="8dp"
+                        android:background="@drawable/btn_overlay"
+                        android:contentDescription="@string/scr_fullscreen"
+                        android:padding="9dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_fullscreen"
+                        android:tint="#FFFFFFFF" />
+                </FrameLayout>
+                <include
+                    android:id="@+id/screenPanel"
+                    layout="@layout/part_screen_panel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp" />
+                <TextView
+                    style="@style/Hint"
+                    android:gravity="center"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
+                    android:text="@string/scr_hint" />
+            </LinearLayout>
+
+            <!-- keyboard: what you type goes straight to the PC; the field empties when the keyboard closes -->
+            <TextView style="@style/Section" android:text="@string/kb_section" />
+            <LinearLayout
+                style="@style/Card"
+                android:paddingTop="10dp"
+                android:paddingBottom="10dp">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_marginEnd="12dp"
+                        android:src="@drawable/ic_keyboard"
+                        android:tint="@color/text2"
+                        android:importantForAccessibility="no" />
+                    <EditText
+                        android:id="@+id/etType"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:background="@null"
+                        android:hint="@string/kb_hint"
+                        android:imeOptions="actionSend|flagNoExtractUi"
+                        android:importantForAutofill="no"
+                        android:inputType="textCapSentences"
+                        android:minHeight="44dp"
+                        android:textColor="@color/text"
+                        android:textColorHint="@color/text3"
+                        android:textSize="16sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="-16dp"
+                android:layout_marginEnd="-16dp"
+                android:clipToPadding="false"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:scrollbars="none"
+                android:overScrollMode="never">
+                <LinearLayout
+                    android:id="@+id/keysRow"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
+
+            <!-- power, windows and quick apps fold up: tap the header (remembered) -->
+            <LinearLayout
+                android:id="@+id/powerHeader"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:layout_marginBottom="2dp"
+                android:background="?android:attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:minHeight="40dp"
+                android:orientation="horizontal">
+                <TextView
+                    style="@style/Section"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginTop="0dp"
+                    android:layout_marginBottom="0dp"
+                    android:text="@string/power_section" />
+                <ImageView
+                    android:id="@+id/powerChevron"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_expand"
+                    android:tint="@color/text2"
+                    android:importantForAccessibility="no" />
+            </LinearLayout>
+            <LinearLayout
+                android:id="@+id/powerGrid"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <!-- window manager: the windows Alt+Tab shows; tap brings one to the front -->
+            <LinearLayout
+                android:id="@+id/winHeader"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:layout_marginBottom="2dp"
+                android:background="?android:attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:minHeight="40dp"
+                android:orientation="horizontal">
+                <TextView
+                    style="@style/Section"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginTop="0dp"
+                    android:layout_marginBottom="0dp"
+                    android:text="@string/win_section" />
+                <ImageButton
+                    android:id="@+id/btnWinRefresh"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/ctl_refresh"
+                    android:padding="10dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_restart"
+                    android:tint="@color/accent" />
+                <ImageView
+                    android:id="@+id/winChevron"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_expand"
+                    android:tint="@color/text2"
+                    android:importantForAccessibility="no" />
+            </LinearLayout>
+            <LinearLayout
+                android:id="@+id/winBox"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <LinearLayout
+                    android:id="@+id/winList"
+                    style="@style/List"
+                    android:animateLayoutChanges="true" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/appsHeader"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:layout_marginBottom="2dp"
+                android:background="?android:attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:minHeight="40dp"
+                android:orientation="horizontal">
+                <TextView
+                    style="@style/Section"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginTop="0dp"
+                    android:layout_marginBottom="0dp"
+                    android:text="@string/apps_section" />
+                <ImageView
+                    android:id="@+id/appsChevron"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_expand"
+                    android:tint="@color/text2"
+                    android:importantForAccessibility="no" />
+            </LinearLayout>
+            <LinearLayout
+                android:id="@+id/appsBox"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <LinearLayout
+                    android:id="@+id/appsGrid"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+                <TextView
+                    style="@style/Hint"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
+                    android:text="@string/apps_hint" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

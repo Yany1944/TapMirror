@@ -13,7 +13,7 @@ Values are URL-encoded (`+` or `%20` for a space). Unknown keys are ignored, so 
 | From | Type | Keys | Meaning |
 |---|---|---|---|
 | phone → broadcast | `HELLO` | `id`, `name` | Who is there? Sent to the subnet broadcast and 255.255.255.255. |
-| PC → phone | `HI` | `pc`, `name` | Reply to `HELLO`. `pc` is a random id that stays the same for this PC. |
+| PC → phone | `HI` | `pc`, `name`, `ctl`, `boot`, `mac`, `paired` | Reply to `HELLO`. `pc` is a random id that stays the same for this PC. `ctl=1`: the PC takes remote control commands (0.2+). `boot` is new on every start of TapMirror. `mac`: comma-separated MAC addresses of its wired and Wi-Fi adapters, for Wake-on-LAN. `paired=1`: the PC holds a key for this phone. |
 | phone → PC | `START` | `id`, `tap`, `name`, `adb`, options | Start mirroring. `tap` is new for every tap of the tile. `adb` is the TCP port of adb on the phone, or `0` if the PC has to find it over mDNS (Wireless debugging). |
 | PC → phone | `WAIT` | `tap` | Unknown phone; the PC is asking its user to allow it. |
 | PC → phone | `ACCEPT` | `tap` | Allowed; the PC is connecting. |
@@ -59,3 +59,76 @@ If the phone reboots during a session, the app restores the debugging settings a
 - Messages are not authenticated. Approval on the PC is tied to the phone's random `id`, which other devices on the same network can see and copy. The worst they can do with it is make your PC open a scrcpy window that connects to *their* device.
 - The PC never runs commands on the phone except `adb connect` and scrcpy itself; it ignores everything in `START` except the options above.
 - adb on the phone is reachable on the network only during a session, and it still asks for (or remembers) approval of the PC's adb key as usual.
+
+## Remote control (0.2+)
+
+### Pairing
+
+Done once, in the clear, but checked by the user:
+
+| From | Type | Keys | Meaning |
+|---|---|---|---|
+| phone → PC | `PAIR` | `id`, `name`, `pub` | `pub` is a fresh P-256 public key (X and Y, 64 bytes, base64url). Repeated every 1.2 s until `PAIRKEY` comes. |
+| PC → phone | `PAIRKEY` | `pc`, `pub` | The PC's P-256 key. Both sides now show the code. |
+| PC → phone | `SEC` with `PAIROK` inside | `name`, `boot`, `mac` | The user clicked Yes on the PC. Sealed with the new key, so only this phone believes it. |
+| PC → phone | `PAIRNO` | `id` | The user clicked No, or the phone is blocked. |
+
+- Shared secret: SHA-256 of the raw ECDH result. Keys: `enc = HMAC-SHA256(secret, "enc")`, `mac = HMAC-SHA256(secret, "mac")`.
+- Code: the first 4 bytes of `SHA-256("TapMirror pair" ‖ phone pub ‖ PC pub)`, big-endian, modulo 1 000 000, six digits. The PC asks "Pair?" with the code; the user compares it with the phone. Someone in the middle would have different keys and so a different code.
+- Pairing also allows the phone to mirror without asking. The tray menu → Phones removes both.
+
+### Sealed messages
+
+```
+TAPMIRROR/1 SEC id=<phone id> d=<base64url(iv ‖ AES-256-CBC(inner) ‖ HMAC-SHA256(iv ‖ ciphertext))>   (phone → PC)
+TAPMIRROR/1 SEC pc=<pc id> d=<...>                                                              (PC → phone)
+```
+
+`inner` is a normal message (`TAPMIRROR/1 TYPE key=value ...`). The phone adds `boot` (the PC's current one, from `HI`) and `seq`, a number that only grows (it starts from the clock in microseconds, so it keeps growing over app restarts). The PC:
+
+- ignores a message whose MAC doesn't match;
+- answers `UNPAIRED` (in the clear) if it has no key for `id`;
+- answers `ERR err=boot boot=<current>` to an old `boot`, and `ERR err=seq last=<n>` to a `seq` it has passed. The phone fixes its value and sends again with a new `seq`;
+- runs a command once: a repeat with the same `seq` gets the saved answer again. So the phone can repeat a command whose answer got lost.
+
+Every answer carries `re=<seq>` of the command it answers.
+
+### Commands
+
+| Command | Keys | Answer |
+|---|---|---|
+| `PING` | | `PONG name media mac` (`media=1`: the media controls work on this Windows) |
+| `MOVE` | `dx`, `dy` (pixels, ±2000) | none |
+| `SCROLL` | `dy`, `dx` (wheel units, 120 = one notch) | none |
+| `BTN` | `b` = `l`/`r`/`m`/`x1`/`x2` (`x1`/`x2`: the mouse's Back/Forward side buttons), `s` = `click`/`double`/`down`/`up` | none |
+| `ZOOM` | `d` (wheel units; Ctrl + wheel, positive zooms in) | none |
+| `KEYS` | `k`, `s` = `down`/`up` (holds a key for a gesture, e.g. Alt for the app switcher; let go by the PC after 8 s without news) | none |
+| `TEXT` | `t` (up to 2000 characters) | `OK` |
+| `KEY` | `k` (`enter`, `esc`, `tab`, `backspace`, `delete`, arrows, `home`, `end`, `pgup`, `pgdn`, `win`, `a`–`z`, `0`–`9`, `f1`–`f12`, `prtsc`, media keys), `mods` (`ctrl,shift,alt,win`) | `OK`, or `ERR err=key` |
+| `POWER` | `a` = `lock`/`display`/`sleep`/`restart`/`shutdown` | `OK`, then the action 0.3 s later |
+| `CLIP` | `t` | `OK`: the text is on the PC's clipboard |
+| `CLIPGET` | | `CLIP t` (up to 12 000 characters) |
+| `URL` | `u` (http or https only) | `OK`: opened in the default browser |
+| `APPS` | | `APPS n a0 a1 ...`: names from `%APPDATA%\TapMirror\apps.txt` |
+| `RUN` | `i`, `name` (both must match the list) | `OK` |
+| `MOVETO` | `x`, `y` (0–10000 across the main screen) | none |
+| `SCREEN` | `w` (picture width, 480–1920), `m` (monitor, left to right from 0) | `SCREEN port token sw sh m mn` and per monitor `m<i>` (size) and `m<i>p` (`1` = main): a one-time token (valid 15 s) for the screen stream, the chosen monitor's size and the list. The cursor moves to that monitor if it is elsewhere. |
+| `WINS` | | `WINS n` and per window `w<i>h` (handle), `w<i>t` (title), `w<i>a` (app name), `w<i>k` (process name), `w<i>s` (`f` = in front, `m` = minimized). The windows Alt+Tab shows, in its order. |
+| `WIN` | `h`, `a` = `focus`/`min`/`close`/`kill` | `OK`, or `ERR err=win` if the window is gone or isn't one Alt+Tab shows. `close` asks the window to close like its X button; `kill` ends its process (never explorer, dwm and other session processes). |
+| `ICON` | `k` (process name) | `ICON k d` (`d` = 48 px PNG, base64url, empty if none) |
+| `MEDIA` | `apps` (`1`: add the app volume list) | `MEDIA st title artist album app pos dur seek next prev art mvol mmuted` (`st` = `playing`/`paused`/`stopped`/`none`/`unsupported`, times in ms, `art` is a hash that changes with the track, `mvol` the overall volume 0–100). With `apps=1` also `vn vplay` and per app `v<i>k` (process name), `v<i>n` (name), `v<i>v` (0–100), `v<i>m` (muted); `vplay` is the process of the playing app. |
+| `MCTL` | `a` = `play`/`pause`/`toggle`/`next`/`prev`/`seek`/`rel`/`setvol`/`togglemute`, `ms` (target for `seek`, offset for `rel`), `t` (`master` or an app's process name, for the volume), `v` (0–100), `apps` | `MEDIA ...` after the change |
+| `ART` | `h` | `ART h d` (`d` = a square JPEG of at most 30 KB, base64url, empty if none) |
+
+Anything else gets `ERR err=unknown`. Mouse input is not answered, to keep it fast; a lost move is simply lost.
+
+### Security notes for remote control
+
+- A command runs only if it is sealed with the key of a paired phone, carries the PC's current `boot` and a new `seq`. Copying or replaying traffic doesn't work, and the traffic can't be read.
+- The phone can start only the quick apps listed on the PC, and can open only http and https links. It can't run arbitrary commands.
+- Windows doesn't let TapMirror send input to apps that run as administrator (for example Task Manager), unless TapMirror runs as administrator too.
+- Wake-on-LAN packets are not authenticated (nobody's are); they only wake the PC.
+
+### Screen stream
+
+The PC screen for control with a picture goes over **TCP** on the same port number (27199), because frames are too big for single datagrams. The phone connects and sends the token from `SCREEN` and a newline. The PC then sends frames: a 4-byte big-endian length and a sealed payload (same keys as `SEC`): the cursor position as two 2-byte big-endian numbers (0–10000 across the screen, 65535 when hidden), then a JPEG of the chosen monitor with the cursor drawn on it. After each frame it waits for one byte from the phone, sent when the frame is on screen, so a slow network lowers the frame rate instead of adding delay. A wrong or old token closes the connection; ten seconds without the byte ends the stream. Nothing is captured while no phone watches.

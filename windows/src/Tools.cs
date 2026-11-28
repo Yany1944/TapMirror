@@ -213,7 +213,9 @@ namespace TapMirror
                 object rules = t.InvokeMember("Rules", BindingFlags.GetProperty, null, fw, null);
                 try
                 {
+                    // both: UDP for the phone's messages, TCP for the screen picture
                     rules.GetType().InvokeMember("Item", BindingFlags.InvokeMethod, null, rules, new object[] { RuleName });
+                    rules.GetType().InvokeMember("Item", BindingFlags.InvokeMethod, null, rules, new object[] { RuleName + " screen" });
                     return false;
                 }
                 catch { return true; }
@@ -221,13 +223,16 @@ namespace TapMirror
             catch { return false; }
         }
 
-        /// <summary>Adds an inbound rule for the TapMirror UDP port (shows the UAC prompt).</summary>
+        /// <summary>Adds inbound rules for the TapMirror port: UDP for messages, TCP for the screen picture (shows the UAC prompt).</summary>
         public static bool AddFirewallRule()
         {
             string exe = System.Windows.Forms.Application.ExecutablePath;
             string cmd = "/c netsh advfirewall firewall delete rule name=\"" + RuleName + "\" >nul & " +
+                         "netsh advfirewall firewall delete rule name=\"" + RuleName + " screen\" >nul & " +
                          "netsh advfirewall firewall add rule name=\"" + RuleName + "\" dir=in action=allow enable=yes " +
-                         "profile=any protocol=UDP localport=" + Server.Port + " program=\"" + exe + "\"";
+                         "profile=any protocol=UDP localport=" + Server.Port + " program=\"" + exe + "\" && " +
+                         "netsh advfirewall firewall add rule name=\"" + RuleName + " screen\" dir=in action=allow enable=yes " +
+                         "profile=any protocol=TCP localport=" + Server.Port + " program=\"" + exe + "\"";
             try
             {
                 var p = Process.Start(new ProcessStartInfo("cmd.exe", cmd)
@@ -252,6 +257,7 @@ namespace TapMirror
         [DllImport("user32.dll")] static extern bool AttachThreadInput(uint from, uint to, bool attach);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
         [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+        [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
 
         public static IntPtr WindowOf(Process p)
         {
@@ -270,7 +276,8 @@ namespace TapMirror
         /// </summary>
         public static void BringToFront(IntPtr h)
         {
-            ShowWindow(h, 9); // SW_RESTORE
+            // restore only a minimized window: SW_RESTORE would also un-maximize a maximized one
+            if (IsIconic(h)) ShowWindow(h, 9); // SW_RESTORE
             uint fgThread = GetWindowThreadProcessId(GetForegroundWindow(), IntPtr.Zero);
             uint me = GetCurrentThreadId();
             bool attached = fgThread != 0 && fgThread != me && AttachThreadInput(me, fgThread, true);

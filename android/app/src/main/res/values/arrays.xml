@@ -77,4 +77,30 @@
         <item>restore</item>
         <item>off</item>
     </string-array>
+
+    <string-array name="seek_entries">
+        <item>@string/sec_5</item>
+        <item>@string/sec_10</item>
+        <item>@string/sec_15</item>
+        <item>@string/sec_30</item>
+    </string-array>
+    <string-array name="seek_values" translatable="false">
+        <item>5</item>
+        <item>10</item>
+        <item>15</item>
+        <item>30</item>
+    </string-array>
+
+    <string-array name="speed_entries">
+        <item>@string/speed_slow</item>
+        <item>@string/speed_normal</item>
+        <item>@string/speed_fast</item>
+        <item>@string/speed_fastest</item>
+    </string-array>
+    <string-array name="speed_values" translatable="false">
+        <item>0.6</item>
+        <item>1.0</item>
+        <item>1.5</item>
+        <item>2.2</item>
+    </string-array>
 </resources>

@@ -41,6 +41,10 @@ scrcpy already shows an Android screen on a PC with very little lag and lets you
 - The phone app is also the setup guide: a checklist with a button for each step, plus resolution, bitrate, frame rate, codec, audio and other scrcpy settings.
 - The first time a phone asks to mirror, the PC shows a window to allow or block it.
 - Both apps tell you when a new version is out and update themselves: the phone app shows a card when you open it, the PC app a tray notification. Each download is checked against the release's SHA-256 checksums.
+- Remote control (TapMirror 0.2+): pair the phone with the PC once, then the **PC** tab is a touchpad and keyboard with shortcut keys, lock, sleep, restart and shut down, a window manager (switch to, minimize, close or end any window), quick apps you choose on the PC, and Wake-on-LAN. Everything is encrypted with a key only the two devices know.
+- **Screen mode** on the PC tab: the PC screen (any monitor) on the phone, controlled like the touchpad, with a remote for keyboard and mouse buttons, a cursor-only mode, pinch to zoom the picture and a full-screen view. Encrypted, and it runs only while you look at it.
+- The **Media** tab shows what plays on the PC (Spotify, browsers, YouTube, the Media Player and other apps that show in the Windows media overlay) with the cover, a seek bar, play/pause, next/previous, jumps of 5, 10, 15 or 30 seconds and PC volume. It asks the PC only while the tab is open.
+- "Send to PC" in Android's share menu: a link opens in the PC's browser, text goes to its clipboard.
 - English and Russian.
 
 ## How it works

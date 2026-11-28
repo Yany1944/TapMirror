@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shown instead of the PC and Media pages until the PC is paired and answers -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/Card"
+    android:gravity="center_horizontal"
+    android:paddingTop="28dp"
+    android:paddingBottom="20dp">
+
+    <FrameLayout
+        android:layout_width="80dp"
+        android:layout_height="80dp"
+        android:background="@drawable/bg_icon_circle">
+        <ImageView
+            android:id="@+id/ivConn"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:layout_gravity="center"
+            android:src="@drawable/ic_computer"
+            android:tint="@color/accent"
+            android:importantForAccessibility="no" />
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/tvConnTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:gravity="center"
+        android:textColor="@color/text"
+        android:textSize="20sp"
+        android:fontFamily="sans-serif-medium" />
+
+    <TextView
+        android:id="@+id/tvConnBody"
+        style="@style/Body"
+        android:gravity="center" />
+
+    <Button
+        android:id="@+id/btnConn"
+        style="@style/BtnPrimary"
+        android:layout_marginTop="20dp" />
+
+    <Button
+        android:id="@+id/btnConnWake"
+        style="@style/BtnSoft"
+        android:layout_marginTop="10dp"
+        android:text="@string/ctl_wake"
+        android:visibility="gone" />
+</LinearLayout>
