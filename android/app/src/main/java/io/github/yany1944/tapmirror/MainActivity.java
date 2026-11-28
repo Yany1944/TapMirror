@@ -379,12 +379,20 @@ public class MainActivity extends Activity {
                         null, null, false, null);
                 break;
             default:
-                Ui.connectCard(card, R.drawable.ic_wifi_off, getString(R.string.conn_offline, name), getString(R.string.conn_offline_body),
-                        getString(R.string.conn_retry), v -> checkLink(), Waker.canWake(p), v -> wake());
+                if (Waker.canWake(p)) {
+                    // a PC that doesn't answer is most often asleep or off: waking it is the main action
+                    Ui.connectCard(card, R.drawable.ic_wifi_off, getString(R.string.conn_offline, name), getString(R.string.conn_offline_body),
+                            getString(R.string.ctl_wake), v -> wake(), true, v -> checkLink());
+                    ((android.widget.Button) card.findViewById(R.id.btnConnWake)).setText(R.string.conn_retry);
+                } else {
+                    Ui.connectCard(card, R.drawable.ic_wifi_off, getString(R.string.conn_offline, name), getString(R.string.conn_offline_body),
+                            getString(R.string.conn_retry), v -> checkLink(), false, null);
+                }
         }
     }
 
-    private void wake() {
+    /** Wake-on-LAN: on this network, and through the router if set up. */
+    void wake() {
         Toast.makeText(this, R.string.wake_sending, Toast.LENGTH_SHORT).show();
         new Thread(() -> {
             Waker.Result r = Waker.wake(this);

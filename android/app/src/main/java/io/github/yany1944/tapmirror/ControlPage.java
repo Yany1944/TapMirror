@@ -156,6 +156,8 @@ final class ControlPage {
         }
 
         Ui.grid(page.findViewById(R.id.powerGrid), new View[]{
+                // Wake-on-LAN, always here: harmless if the PC is on already, easy to find when it's off
+                Ui.tile(a, R.drawable.ic_bolt, a.getString(R.string.power_wake), false, v -> a.wake()),
                 Ui.tile(a, R.drawable.ic_lock, a.getString(R.string.power_lock), false, v -> power("lock", 0)),
                 Ui.tile(a, R.drawable.ic_display, a.getString(R.string.power_display), false, v -> power("display", 0)),
                 Ui.tile(a, R.drawable.ic_moon, a.getString(R.string.power_sleep), false, v -> power("sleep", R.string.power_sleep_q)),

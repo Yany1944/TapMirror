@@ -208,6 +208,7 @@
     <string name="kb_section">Keyboard</string>
     <string name="kb_hint">Type here: it goes to the PC</string>
     <string name="power_section">Power</string>
+    <string name="power_wake">Turn on</string>
     <string name="power_lock">Lock</string>
     <string name="power_display">Screen off</string>
     <string name="power_sleep">Sleep</string>

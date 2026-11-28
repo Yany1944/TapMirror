@@ -6,6 +6,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-11-28
+
+### Changed
+
+- The PC tab shows the wake button where it's easy to find: "Turn on" is the first tile under Power, and when the PC doesn't answer, "Wake up the PC" is the main button of the card. Before, it was only a small second button there and the tile in the shade. / Кнопку включения на вкладке «ПК» теперь легко найти: «Включить» - первая плитка в «Питании», а когда ПК не отвечает, «Разбудить ПК» - главная кнопка карточки. Раньше она была только второстепенной кнопкой там и плиткой в шторке.
+
 ## [0.3.0] - 2026-11-28
 
 ### Added

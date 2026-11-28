@@ -199,6 +199,7 @@
     <string name="kb_section">Клавиатура</string>
     <string name="kb_hint">Пишите здесь - текст идёт на ПК</string>
     <string name="power_section">Питание</string>
+    <string name="power_wake">Включить</string>
     <string name="power_lock">Блокировка</string>
     <string name="power_display">Выкл. экран</string>
     <string name="power_sleep">Сон</string>
