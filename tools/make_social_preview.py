@@ -37,7 +37,7 @@ def phone(path, height):
 
 
 canvas = bg.convert("RGBA")
-for path, x, y in ((images / "app-en-3.png", 985, 70), (images / "app-en-1.png", 760, 40)):
+for path, x, y in ((images / "app-en-2.png", 985, 70), (images / "app-en-1.png", 760, 40)):
     p = phone(path, 560)
     canvas.alpha_composite(p, (x - 40, y - 40))
 
@@ -46,7 +46,7 @@ canvas.alpha_composite(icon, (80, 120))
 d = ImageDraw.Draw(canvas)
 d.text((80, 270), "TapMirror", font=font("segoeuib.ttf", 84), fill=(255, 255, 255))
 d.text((84, 380), "Your Android screen on your Windows PC,", font=font("segoeui.ttf", 30), fill=(210, 222, 245))
-d.text((84, 422), "one tap in quick settings.", font=font("segoeui.ttf", 30), fill=(210, 222, 245))
+d.text((84, 422), "and your PC controlled from the phone.", font=font("segoeui.ttf", 30), fill=(210, 222, 245))
 d.text((84, 500), "Over Wi-Fi  ·  root or no root  ·  built on scrcpy", font=font("segoeui.ttf", 24), fill=(140, 160, 200))
 
 out = images / "social-preview.png"

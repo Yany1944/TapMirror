@@ -1,6 +1,6 @@
 # TapMirror setup guide for AI assistants
 
-You are helping a person set up TapMirror: an Android app plus a Windows tray app that mirror the phone's screen to the PC over Wi-Fi with scrcpy. The person pasted a short message asking you to follow this file. They may not be technical.
+You are helping a person set up TapMirror: an Android app plus a Windows tray app that mirror the phone's screen to the PC over Wi-Fi with scrcpy, and let the phone control the PC. The person pasted a short message asking you to follow this file. They may not be technical.
 
 Project page: https://github.com/Yany1944/TapMirror (the README there has more detail; read it if something here is unclear).
 
@@ -160,7 +160,7 @@ If the install fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, an older copy si
 
 ## Step 7. Set up the mode
 
-Add the quick settings tile (if this prints an error, the person adds it by hand: in the app, step 5 "Add tile", or from the quick settings edit screen):
+Add the quick settings tile (if this prints an error, the person adds it by hand: in the app, Settings → "Add tile", or from the quick settings edit screen):
 
 ```powershell
 & $adb shell cmd statusbar add-tile io.github.yany1944.tapmirror/.MirrorTile
@@ -174,7 +174,7 @@ Ask whether they want a notification with a Stop button while mirroring, or only
 
 ### If the phone is rooted
 
-1. Ask them to open TapMirror and, in step 3 "Debugging access", tap "Check root".
+1. Ask them to open TapMirror and, in Settings → "Debugging access", tap "Check root".
 2. Magisk shows a prompt: tap "Grant". KernelSU and APatch don't prompt: open the KernelSU or APatch manager, find TapMirror in the superuser list and allow it, then tap "Check root" again.
 3. The line should turn green: "Root: granted". Nothing else is needed; in root mode TapMirror uses adb over TCP on port 5555 only during a session.
 
@@ -188,17 +188,18 @@ Ask whether they want a notification with a Stop button while mirroring, or only
 
    No output means success.
 2. Ask them to open Settings → Developer options → "Wireless debugging" while on their home Wi-Fi, turn it on, and when asked, tick "Always allow on this network" and tap "Allow". They can turn it off again afterwards; TapMirror switches it as needed. Each new Wi-Fi network needs this once.
-3. In the app, step 3 "Debugging access" should show "No-root permission: granted".
+3. In the app, Settings → "Debugging access" should show "No-root permission: granted".
 
 ## Step 8. First test
 
-1. Ask them to open TapMirror, step 2 "Find your PC", and tap "Search". The PC's name should appear. If not:
+1. Ask them to open TapMirror → Settings → "Your PC", and tap "Search". The PC's name should appear. If not:
    - with a VPN on the phone: tap "Enter address" and type the PC's address from step 2;
    - otherwise check that both are on the same network, and that TapMirror is in the PC tray.
 2. Ask them to tap the "Mirror to PC" tile in quick settings.
 3. On the PC, a window asks "The phone … wants to mirror its screen to this PC. Allow it?": they click "Yes". It's asked only once per phone.
 4. The phone's screen should open on the PC within a few seconds. They can unplug the cable now; from here everything goes over Wi-Fi.
 5. To stop: tap the tile again, or close the window.
+6. Optional, if they want to control the PC from the phone: in the app, Settings → "Remote control" → "Pair". Both screens show a 6-digit code; only if the codes are the same, the person clicks "Yes" on the PC. Tell them first that a paired phone has the PC's keyboard and mouse, and that pairing should be done only on a home network they trust. Never click "Yes" for them.
 
 ## Step 9. If something fails
 
@@ -215,6 +216,7 @@ Common causes:
 |---|---|
 | "No PC answered" | TapMirror not running on the PC; different networks; firewall without TapMirror's rule (tray menu → "Allow through Windows Firewall"); VPN on the phone ("Enter address"). |
 | Window doesn't open, adb error in the PC log | The phone is asking "Allow USB debugging?" for this PC: unlock it and tick "Always allow". |
+| `failed to connect to <ip>:<port>` in the PC log, without root | The phone doesn't accept this PC's adb key. Pair them with a code: see "Without a cable", the last point. |
 | Mouse and keyboard don't work, video does | Xiaomi: "USB debugging (Security settings)" is off. |
 | No root: "Wireless debugging didn't start on the phone" | Wireless debugging wasn't allowed on this Wi-Fi yet (step 7). |
 | "Root access was denied" | The root manager didn't allow TapMirror (step 7). |
@@ -222,7 +224,7 @@ Common causes:
 | Session stops after some minutes | The phone maker's battery saver kills the app: set TapMirror's battery usage to "Unrestricted" in the app's system settings. |
 | TapMirror disappears from the tray when your AI tool closes, or forgets its settings | It was started from inside the tool. Exit it from the tray (or Task Manager) and start it with `explorer.exe` or a double-click. It starts with Windows on its own after that. |
 
-If it still doesn't work, help them report it: in the phone app, Troubleshooting → "Copy info for a bug report"; in the PC tray menu → "Copy info for a bug report"; then open https://github.com/Yany1944/TapMirror/issues/new?template=bug_report.yml and fill in the form with both pastes and a short description. Local addresses like `192.168.x.x` are fine to share.
+If it still doesn't work, help them report it: in the phone app, Settings → Troubleshooting → "Copy info for a bug report"; in the PC tray menu → "Copy info for a bug report"; then open https://github.com/Yany1944/TapMirror/issues/new?template=bug_report.yml and fill in the form with both pastes and a short description. Local addresses like `192.168.x.x` are fine to share.
 
 ## Step 10. Wrap up
 
@@ -230,12 +232,12 @@ Tell the person, briefly:
 
 - What was installed and changed: the PC app folder, autostart, the firewall rule (if added), the phone app, the granted permission or root access, the tile.
 - How to use it: tap the tile, tap again to stop. Debugging is on only while mirroring.
-- How to undo everything: tray menu → "Start with Windows" off, then Exit; delete the TapMirror folder and `%APPDATA%\TapMirror` and `%LOCALAPPDATA%\TapMirror`; remove the firewall rule with `netsh advfirewall firewall delete rule name="TapMirror"` (as administrator); uninstall the app on the phone.
+- How to undo everything: tray menu → "Start with Windows" off, then Exit; delete the TapMirror folder and `%APPDATA%\TapMirror` and `%LOCALAPPDATA%\TapMirror`; remove the firewall rule with `netsh advfirewall firewall delete rule name="TapMirror"` and the same with `name="TapMirror screen"` (as administrator); uninstall the app on the phone.
 
 ## Without a cable
 
 Without a cable you can't run the phone checks from the PC, but setup still works:
 
 - Install `TapMirror.apk` on the phone from the browser: https://github.com/Yany1944/TapMirror/releases/latest/download/TapMirror.apk
-- Rooted phone: steps 7 (rooted) and 8 work without adb; the tile can be added from the app (step 5 "Add tile").
-- No root: the permission can be granted over Wi-Fi with a pairing code. In the PC tray menu choose "Set up a phone without root…", then on the phone Developer options → Wireless debugging → "Pair device with pairing code", and type the address and code into the PC window.
+- Rooted phone: steps 7 (rooted) and 8 work without adb; the tile can be added from the app (Settings → "Add tile").
+- No root: the permission can be granted over Wi-Fi with a pairing code. In the PC tray menu choose "Set up a phone without root…", then on the phone Developer options → Wireless debugging → "Pair device with pairing code", and type the code into the PC window (the address only if it isn't found by itself).

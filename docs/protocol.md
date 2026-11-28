@@ -56,7 +56,7 @@ If the phone reboots during a session, the app restores the debugging settings a
 
 ## Security notes
 
-- Messages are not authenticated. Approval on the PC is tied to the phone's random `id`, which other devices on the same network can see and copy. The worst they can do with it is make your PC open a scrcpy window that connects to *their* device.
+- Mirroring messages are not authenticated. Approval on the PC is tied to the phone's random `id`, which other devices on the same network can see and copy. The worst they can do with it is make your PC open a scrcpy window that connects to *their* device.
 - The PC never runs commands on the phone except `adb connect` and scrcpy itself; it ignores everything in `START` except the options above.
 - adb on the phone is reachable on the network only during a session, and it still asks for (or remembers) approval of the PC's adb key as usual.
 
@@ -74,7 +74,7 @@ Done once, in the clear, but checked by the user:
 | PC → phone | `PAIRNO` | `id` | The user clicked No, or the phone is blocked. |
 
 - Shared secret: SHA-256 of the raw ECDH result. Keys: `enc = HMAC-SHA256(secret, "enc")`, `mac = HMAC-SHA256(secret, "mac")`.
-- Code: the first 4 bytes of `SHA-256("TapMirror pair" ‖ phone pub ‖ PC pub)`, big-endian, modulo 1 000 000, six digits. The PC asks "Pair?" with the code; the user compares it with the phone. Someone in the middle would have different keys and so a different code.
+- Code: the first 4 bytes of `SHA-256("TapMirror pair" ‖ phone pub ‖ PC pub)`, big-endian, modulo 1 000 000, six digits. The PC asks "Pair?" with the code; the user compares it with the phone. The code catches a simple substitution of keys, but not an active attacker between the two: the code is short and nothing commits a side to its key before it sees the other's, so a matching key can be searched for. Pair only on a trusted network. Planned fix: commit to the key first.
 - Pairing also allows the phone to mirror without asking. The tray menu → Phones removes both.
 
 ### Sealed messages
@@ -125,8 +125,9 @@ Anything else gets `ERR err=unknown`. Mouse input is not answered, to keep it fa
 ### Security notes for remote control
 
 - A command runs only if it is sealed with the key of a paired phone, carries the PC's current `boot` and a new `seq`. Copying or replaying traffic doesn't work, and the traffic can't be read.
-- The phone can start only the quick apps listed on the PC, and can open only http and https links. It can't run arbitrary commands.
+- `RUN` starts only the quick apps listed on the PC, and `URL` opens only http and https links. But a paired phone also has the keyboard and mouse, so it can do anything the PC's user can: pair only trusted phones. The keys are in `TapMirror.ini` on the PC and in the app's private data on the phone, as plain text.
 - Windows doesn't let TapMirror send input to apps that run as administrator (for example Task Manager), unless TapMirror runs as administrator too.
+- `UNPAIRED` and `PAIRNO` are not authenticated: someone on the network can make the phone forget its pairing or fail to pair. That doesn't give them access.
 - Wake-on-LAN packets are not authenticated (nobody's are); they only wake the PC.
 
 ### Screen stream

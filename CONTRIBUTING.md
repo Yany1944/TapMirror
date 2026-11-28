@@ -23,7 +23,7 @@ To try a debug build next to a release one, uninstall the release first: the two
 ## Code style
 
 - Follow the style of the file you're editing. Comments explain why, not what.
-- The phone app is plain Java with no libraries. Please keep it that way unless there's a strong reason.
+- The phone app is plain Java with one library, JSch (SSH). Please don't add others without a strong reason.
 - The PC app must build with the C# 5 compiler in `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`, so no string interpolation, `?.`, `nameof` or other C# 6+ features. This is what lets anyone build it without installing anything.
 - Every user-facing text in the phone app goes into both `res/values/strings.xml` and `res/values-ru/strings.xml`.
 - Changes to the messages between phone and PC need an update to [docs/protocol.md](docs/protocol.md), and both sides must still talk to the previous version where possible.
@@ -61,7 +61,7 @@ Describe what changed and how you tested it; the template asks for the phone and
 ## Стиль кода
 
 - Пишите так же, как написан файл, который правите. Комментарии объясняют «почему», а не «что».
-- Приложение для телефона написано на чистой Java без библиотек. Пожалуйста, сохраняйте это без веской причины.
+- Приложение для телефона написано на чистой Java с одной библиотекой, JSch (SSH). Пожалуйста, не добавляйте другие без веской причины.
 - Программа для ПК должна собираться компилятором C# 5 из `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`, поэтому без интерполяции строк, `?.`, `nameof` и других возможностей C# 6+. Благодаря этому её может собрать кто угодно, ничего не устанавливая.
 - Все тексты, которые видит пользователь, добавляются и в `res/values/strings.xml`, и в `res/values-ru/strings.xml`.
 - Изменения в сообщениях между телефоном и ПК нужно описать в [docs/protocol.md](docs/protocol.md), и по возможности обе стороны должны работать с предыдущей версией.
