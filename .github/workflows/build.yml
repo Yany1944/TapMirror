@@ -77,12 +77,16 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
+          COMMIT_TITLE: ${{ github.event.head_commit.message }}
         run: |
+          # the old rolling pre-release, if it is still there
+          gh release delete nightly --cleanup-tag --yes || true
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
-            gh release create "$GITHUB_REF_NAME" dist/* --generate-notes --title "$GITHUB_REF_NAME"
+            gh release create "$GITHUB_REF_NAME" dist/* --generate-notes --title "TapMirror ${GITHUB_REF_NAME#v}" --latest
           else
-            gh release delete nightly --cleanup-tag --yes || true
-            gh release create nightly dist/* --prerelease --target "$GITHUB_SHA" \
-              --title "Latest build (main)" \
-              --notes "Automatic build of main at ${GITHUB_SHA::7}. Not a stable release."
+            VER=$(grep -oP 'versionName\s*=\s*"\K[^"]+' android/app/build.gradle.kts | head -1)
+            TAG="v${VER}-build${GITHUB_RUN_NUMBER}"
+            gh release create "$TAG" dist/* --target "$GITHUB_SHA" --latest \
+              --title "TapMirror ${VER} (build ${GITHUB_RUN_NUMBER})" \
+              --notes "Build of main at ${GITHUB_SHA::7}: ${COMMIT_TITLE%%$'\n'*}"
           fi
