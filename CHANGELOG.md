@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-11-29
+
 ### Changed
 
 - The PC tab keeps the Power section (turn on, lock, sleep, restart, shut down) under the "doesn't answer" card, so "Turn on" (Wake-on-LAN or through the router over SSH) is within reach from any network. / Вкладка «ПК» оставляет раздел «Питание» (включить, блокировка, сон, перезагрузка, выключить) под карточкой «не отвечает», поэтому «Включить» (Wake-on-LAN или через роутер по SSH) доступно из любой сети.
