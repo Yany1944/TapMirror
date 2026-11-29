@@ -4,6 +4,7 @@ import android.app.AlertDialog;
 import android.content.res.ColorStateList;
 import android.util.Patterns;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -189,6 +190,31 @@ final class ControlPage {
                 });
     }
 
+    private int powerIndex = -1;
+
+    /**
+     * Power (turn on, shut down...) stays within reach when the PC doesn't answer, e.g. on another
+     * network: the section moves under the connection card, and back into place when the PC is there.
+     */
+    private void movePower(boolean offline) {
+        ViewGroup body = page.findViewById(R.id.ctlBody);
+        ViewGroup off = page.findViewById(R.id.ctlPowerOffline);
+        View header = page.findViewById(R.id.powerHeader), grid = page.findViewById(R.id.powerGrid);
+        if (powerIndex < 0) powerIndex = body.indexOfChild(header);
+        if (offline && header.getParent() == body) {
+            body.removeView(header);
+            body.removeView(grid);
+            off.addView(header);
+            off.addView(grid);
+        } else if (!offline && header.getParent() == off) {
+            off.removeView(header);
+            off.removeView(grid);
+            body.addView(header, powerIndex);
+            body.addView(grid, powerIndex + 1);
+        }
+        off.setVisibility(offline ? View.VISIBLE : View.GONE);
+    }
+
     /** The tab became visible, or the PC state changed. */
     void render() {
         applySettings();
@@ -197,6 +223,7 @@ final class ControlPage {
         page.findViewById(R.id.ctlBody).setVisibility(on ? View.VISIBLE : View.GONE);
         View card = page.findViewById(R.id.ctlConnect);
         card.setVisibility(on ? View.GONE : View.VISIBLE);
+        movePower(st == MainActivity.LINK_OFFLINE);
         a.renderStatusLine(page.findViewById(R.id.tvCtlStatus), page.findViewById(R.id.ivCtlDot));
         if (!on) a.fillConnectCard(card, R.drawable.ic_computer);
         if (on && appsOpen && !appsLoaded) loadApps();

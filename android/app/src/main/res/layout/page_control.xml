@@ -52,6 +52,14 @@
 
         <include android:id="@+id/ctlConnect" layout="@layout/part_connect" android:visibility="gone" />
 
+        <!-- the Power section moves here while the PC doesn't answer, so it stays within reach -->
+        <LinearLayout
+            android:id="@+id/ctlPowerOffline"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone" />
+
         <LinearLayout
             android:id="@+id/ctlBody"
             android:layout_width="match_parent"
