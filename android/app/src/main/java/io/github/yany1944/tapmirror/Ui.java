@@ -160,5 +160,6 @@ final class Ui {
         Button w = card.findViewById(R.id.btnConnWake);
         w.setVisibility(wake ? View.VISIBLE : View.GONE);
         w.setOnClickListener(onWake);
+        card.findViewById(R.id.btnConnOff).setVisibility(View.GONE);
     }
 }

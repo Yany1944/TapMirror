@@ -74,6 +74,14 @@
             android:paddingEnd="16dp"
             android:text="@string/wol_hint" />
 
+        <TextView style="@style/Section" android:text="@string/pub_section" />
+        <LinearLayout android:id="@+id/pubList" style="@style/List" />
+        <TextView
+            style="@style/Hint"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:text="@string/pub_hint" />
+
         <TextView style="@style/Section" android:text="@string/ssh_section" />
         <LinearLayout android:id="@+id/routerList" style="@style/List" />
         <TextView

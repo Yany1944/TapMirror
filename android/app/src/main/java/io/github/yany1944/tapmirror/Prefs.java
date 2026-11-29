@@ -76,6 +76,14 @@ final class Prefs {
         else if (!pc.id.equals(pcId())) e.remove("pc_macs");
         e.apply();
     }
+    /** Public ("white") IP or DDNS name of the home router, empty if not set. */
+    String pubHost() { return sp.getString("pub_host", "").trim(); }
+    /** UDP port forwarded on the router to the PC for Wake-on-LAN. */
+    int pubWolPort() { return sp.getInt("pub_wol_port", 9); }
+    /** UDP port forwarded on the router to the PC's TapMirror port (for turning it off). */
+    int pubPcPort() { return sp.getInt("pub_pc_port", Net.PC_PORT); }
+    boolean pubOn() { return !pubHost().isEmpty(); }
+
     /** The chosen PC runs TapMirror 0.2 or newer, which takes remote control commands. */
     boolean pcCtl() { return sp.getBoolean("pc_ctl", false); }
 

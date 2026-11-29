@@ -6,6 +6,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+
+- Public ("white") IP: Settings → "Public IP". Turning the PC on sends the Wake-on-LAN packet to the router's public address (a forwarded UDP port), so it works from mobile data too. Turning it off goes to the PC through a forwarded port 27199, only when the PC doesn't answer on the local network, and only for the paired PC. "Shut down" now also stays on the "doesn't answer" card. / Белый IP: Настройки → «Белый IP». Включение ПК отправляет пакет Wake-on-LAN на публичный адрес роутера (проброшенный UDP-порт), в том числе через мобильный интернет. Выключение идёт на ПК через проброшенный порт 27199, только если ПК не отвечает в локальной сети, и только для сопряжённого ПК. Кнопка «Выключить» теперь есть и на карточке «не отвечает».
+
 ## [0.4.0] - 2026-11-29
 
 **Update both apps**: pairing needs 0.4.0 on the phone and on the PC. Existing pairings keep working. / **Обновите оба приложения**: для сопряжения нужна версия 0.4.0 на телефоне и на ПК. Уже выполненные сопряжения работают.
