@@ -5,6 +5,13 @@ name: release
 # only after the owner approves it in the "release" environment, which holds the key.
 on:
   workflow_dispatch:
+    inputs:
+      check:
+        description: Check only - sign and verify, publish nothing
+        type: boolean
+        default: false
+
+run-name: ${{ inputs.check && 'release (check only)' || 'release' }}
 
 permissions:
   contents: read
@@ -89,6 +96,7 @@ jobs:
       CERT: fb516c7a141f2704f82f6f868db777404196f2fdb5f443f8f0ebf1e25c4c17ab
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
+      CHECK: ${{ inputs.check }}
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
@@ -102,12 +110,13 @@ jobs:
           info() { "$BT/aapt2" dump badging "$1" | sed -n "s/^package: name='\([^']*\)' versionCode='\([0-9]*\)' versionName='\([^']*\)'.*/\1 \2 \3/p"; }
           read -r name code ver <<< "$(info in/unsigned/unsigned.apk)"
           [ "$name" = io.github.yany1944.tapmirror ] && [ "$ver" = "$VER" ] || { echo "the APK is $name $ver"; exit 1; }
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          echo "BT=$BT" >> "$GITHUB_ENV"
+          if [ "$CHECK" = true ]; then exit 0; fi
           if gh api "repos/$GH_REPO/git/ref/tags/v$VER" > /dev/null 2>&1; then echo "v$VER exists already: raise the version"; exit 1; fi
           gh release download --pattern TapMirror.apk --output last.apk
           read -r _ lastcode lastver <<< "$(info last.apk)"
           [ "$code" -gt "$lastcode" ] || { echo "versionCode $code must be above $lastcode ($lastver)"; exit 1; }
-          echo "VER=$VER" >> "$GITHUB_ENV"
-          echo "BT=$BT" >> "$GITHUB_ENV"
       - name: Sign
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -127,7 +136,9 @@ jobs:
             --out dist/TapMirror.apk in/unsigned/unsigned.apk
           "$BT/apksigner" verify --print-certs dist/TapMirror.apk | grep -q "SHA-256 digest: $CERT" || { echo "signed with a wrong key"; exit 1; }
           rm -f dist/*.idsig
+          echo "signed with the release key"
       - name: Publish
+        if: ${{ !inputs.check }}
         run: |
           set -euo pipefail
           cp in/exe/TapMirror.exe dist/

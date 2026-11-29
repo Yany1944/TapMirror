@@ -24,6 +24,8 @@ Anyone with write access can start it; nothing is signed until the owner approve
 
 The key is in the `release` environment (Settings → Environments → release): `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`. Don't put them in the repository secrets: any workflow could read those without approval. Never send the key to anyone, and keep a backup: without it no phone can update.
 
+To test the key without releasing, tick "Check only" when starting the workflow. It needs the same approval.
+
 APKs from the `build` workflow have a random debug key. They are for testing only and can't be installed over a release.
 
 ---
@@ -51,5 +53,7 @@ APKs from the `build` workflow have a random debug key. They are for testing onl
 4. Запуск подпишет APK, проверит, что сертификат прежний, и опубликует выпуск с заметками из changelog.
 
 Ключ хранится в окружении `release` (Settings → Environments → release): `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`. Не добавляйте их в секреты репозитория: их прочитает любой workflow без одобрения. Никому не отправляйте ключ и храните его копию: без него телефоны не смогут обновиться.
+
+Чтобы проверить ключ без выпуска, отметьте «Check only» при запуске. Одобрение нужно такое же.
 
 APK из workflow `build` подписаны случайным отладочным ключом. Они только для проверки и поверх выпуска не ставятся.
