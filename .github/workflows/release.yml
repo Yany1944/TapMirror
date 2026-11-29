@@ -1,0 +1,136 @@
+name: release
+
+# Started by hand (Actions > release > Run workflow), from main only. See docs/RELEASING.md.
+# The project is built without any secret. The signing job runs none of the project's code, and starts
+# only after the owner approves it in the "release" environment, which holds the key.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+jobs:
+  android:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Version and notes
+        run: |
+          mkdir out
+          python3 - <<'EOF'
+          import re, sys
+          gradle = open("android/app/build.gradle.kts", encoding="utf-8").read()
+          ver = re.search(r'versionName\s*=\s*"(\d+\.\d+\.\d+)"', gradle).group(1)
+          asm = re.findall(r'Version\("(\d+\.\d+\.\d+)(?:\.0)?"\)', open("windows/src/AssemblyInfo.cs", encoding="utf-8").read())
+          if asm != [ver] * 3:
+              sys.exit("android is %s, AssemblyInfo.cs has %s" % (ver, asm))
+          log = open("CHANGELOG.md", encoding="utf-8").read()
+          m = re.search(r"^## \[%s\][^\n]*\n(.*?)(?=^## \[|\Z)" % re.escape(ver), log, re.S | re.M)
+          if not m or not m.group(1).strip():
+              sys.exit("CHANGELOG.md has no notes for " + ver)
+          notes = m.group(1).strip() + """
+
+          ### Install / Установка
+
+          - Phone: download `TapMirror.apk` and install it over the old version (or tap Update in the app). / Телефон: скачайте `TapMirror.apk` и установите поверх старой версии (или нажмите «Обновить» в приложении).
+          - PC: download `TapMirror.exe` and run it (or update from the tray menu). / ПК: скачайте `TapMirror.exe` и запустите (или обновите из меню в трее).
+          - `SHA256SUMS.txt` has the checksums. / В `SHA256SUMS.txt` контрольные суммы.
+          """
+          open("out/version", "w").write(ver)
+          open("out/notes.md", "w", encoding="utf-8").write(notes)
+          print("releasing", ver)
+          EOF
+      - name: Build the unsigned APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release-unsigned.apk ../out/unsigned.apk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: unsigned
+          path: out
+          if-no-files-found: error
+
+  windows:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Build TapMirror.exe
+        shell: cmd
+        run: windows\build.cmd
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: exe
+          path: windows/bin/TapMirror.exe
+          if-no-files-found: error
+
+  publish:
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    environment: release # waits here for the owner
+    permissions:
+      contents: write
+    env:
+      # the certificate of every release so far; another one couldn't update installed apps
+      CERT: fb516c7a141f2704f82f6f868db777404196f2fdb5f443f8f0ebf1e25c4c17ab
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: in
+      - name: Check the version
+        run: |
+          set -euo pipefail
+          VER=$(cat in/unsigned/version)
+          [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "bad version"; exit 1; }
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | grep -E '/[0-9.]+$' | sort -V | tail -1)
+          info() { "$BT/aapt2" dump badging "$1" | sed -n "s/^package: name='\([^']*\)' versionCode='\([0-9]*\)' versionName='\([^']*\)'.*/\1 \2 \3/p"; }
+          read -r name code ver <<< "$(info in/unsigned/unsigned.apk)"
+          [ "$name" = io.github.yany1944.tapmirror ] && [ "$ver" = "$VER" ] || { echo "the APK is $name $ver"; exit 1; }
+          if gh api "repos/$GH_REPO/git/ref/tags/v$VER" > /dev/null 2>&1; then echo "v$VER exists already: raise the version"; exit 1; fi
+          gh release download --pattern TapMirror.apk --output last.apk
+          read -r _ lastcode lastver <<< "$(info last.apk)"
+          [ "$code" -gt "$lastcode" ] || { echo "versionCode $code must be above $lastcode ($lastver)"; exit 1; }
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          echo "BT=$BT" >> "$GITHUB_ENV"
+      - name: Sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          [ -n "$KEYSTORE_BASE64" ] || { echo "the release environment has no KEYSTORE_BASE64 secret"; exit 1; }
+          trap 'rm -f "$RUNNER_TEMP/key.jks"' EXIT
+          umask 077
+          base64 -d <<< "$KEYSTORE_BASE64" > "$RUNNER_TEMP/key.jks"
+          mkdir dist
+          "$BT/zipalign" -c 4 in/unsigned/unsigned.apk
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/key.jks" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD \
+            --out dist/TapMirror.apk in/unsigned/unsigned.apk
+          "$BT/apksigner" verify --print-certs dist/TapMirror.apk | grep -q "SHA-256 digest: $CERT" || { echo "signed with a wrong key"; exit 1; }
+          rm -f dist/*.idsig
+      - name: Publish
+        run: |
+          set -euo pipefail
+          cp in/exe/TapMirror.exe dist/
+          (cd dist && sha256sum TapMirror.apk TapMirror.exe > SHA256SUMS.txt)
+          gh release create "v$VER" dist/TapMirror.apk dist/TapMirror.exe dist/SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --title "TapMirror $VER" --notes-file in/unsigned/notes.md --latest
