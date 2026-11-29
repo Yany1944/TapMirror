@@ -46,11 +46,4 @@
         android:layout_marginTop="10dp"
         android:text="@string/ctl_wake"
         android:visibility="gone" />
-
-    <Button
-        android:id="@+id/btnConnOff"
-        style="@style/BtnSoft"
-        android:layout_marginTop="10dp"
-        android:text="@string/power_shutdown"
-        android:visibility="gone" />
 </LinearLayout>

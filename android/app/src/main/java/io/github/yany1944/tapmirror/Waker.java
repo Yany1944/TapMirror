@@ -29,7 +29,6 @@ final class Waker {
 
     static final class Result {
         boolean local;      // the packet went out on this network
-        boolean pub;        // the packet went to the public address (a forwarded port)
         boolean router;     // the router ran the wake command
         String routerError; // why not, if it was tried
     }
@@ -64,7 +63,6 @@ final class Waker {
         List<String> macs = macs(p);
         if (macs.isEmpty()) return r;
         r.local = sendLocal(c, p, macs);
-        if (p.pubOn()) r.pub = sendPublic(p, macs);
         if (routerOn(p)) {
             try {
                 Ssh.exec(c, p, Ssh.fromPrefs(p), command(p, macs.get(0)));
@@ -78,13 +76,12 @@ final class Waker {
     }
 
     static boolean sent(Result r) {
-        return r.local || r.pub || r.router;
+        return r.local || r.router;
     }
 
     /** What happened, in a sentence for people. */
     static String message(Context c, Result r, String pcName) {
         if (r.router) return c.getString(R.string.wake_sent_router, pcName);
-        if (r.pub && r.routerError == null) return c.getString(R.string.wake_sent_public, pcName);
         if (r.routerError != null) {
             return r.local ? c.getString(R.string.wake_router_failed_local, r.routerError)
                     : c.getString(R.string.wake_router_failed, r.routerError);
@@ -140,27 +137,6 @@ final class Waker {
             return true;
         } catch (Exception e) {
             Log.w(TAG, "wake on this network: " + e);
-            return false;
-        }
-    }
-
-    /**
-     * To the router's public address (a white IP or a DDNS name), where a UDP port is forwarded to the
-     * PC or to the LAN broadcast. Works from mobile data too, so the socket is not tied to Wi-Fi.
-     */
-    private static boolean sendPublic(Prefs p, List<String> macs) {
-        try {
-            InetAddress to = InetAddress.getByName(p.pubHost());
-            int port = p.pubWolPort();
-            try (DatagramSocket s = new DatagramSocket()) {
-                for (String mac : macs) {
-                    byte[] pkt = packet(mac);
-                    for (int round = 0; round < 3; round++) s.send(new DatagramPacket(pkt, pkt.length, to, port));
-                }
-            }
-            return true;
-        } catch (Exception e) {
-            Log.w(TAG, "wake via public address: " + e);
             return false;
         }
     }

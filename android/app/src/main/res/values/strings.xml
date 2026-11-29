@@ -300,15 +300,6 @@
     <string name="wol_port">Port</string>
     <string name="port_bad">From 1 to 65535</string>
     <string name="wol_hint">The PC tells its MAC on its own. Wake-on-LAN must be on in the PC\'s BIOS and network card settings.</string>
-    <!-- white (public) IP -->
-    <string name="pub_section">Public IP (white IP)</string>
-    <string name="pub_host">Public address</string>
-    <string name="pub_host_hint">Your white IP or a DDNS name, e.g. 203.0.113.5</string>
-    <string name="pub_host_bad">Only the address, without http:// or a port</string>
-    <string name="pub_wol_port">Port for turning on</string>
-    <string name="pub_pc_port">Port for turning off</string>
-    <string name="pub_hint">For a router with a public IP. Turning on: forward the UDP port above (usually 9) to the PC or to the broadcast address. Turning off: forward UDP 27199 to the PC. Only turning the PC off goes this way, and only to a PC this phone is paired with; everything else works on the home network.</string>
-    <string name="wake_sent_public">Wake-up sent to the public address for %1$s</string>
     <string name="ssh_section">Through the router</string>
     <string name="ssh_on">Wake from any network</string>
     <string name="ssh_host">Router address</string>

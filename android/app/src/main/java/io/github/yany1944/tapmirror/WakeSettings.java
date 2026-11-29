@@ -21,13 +21,12 @@ import android.widget.Toast;
 final class WakeSettings {
     private final Activity a;
     private final Prefs p;
-    private final LinearLayout wakeList, pubList, routerList;
+    private final LinearLayout wakeList, routerList;
 
     WakeSettings(Activity a, View page) {
         this.a = a;
         this.p = new Prefs(a);
         wakeList = page.findViewById(R.id.wakeList);
-        pubList = page.findViewById(R.id.pubList);
         routerList = page.findViewById(R.id.routerList);
         render();
     }
@@ -51,18 +50,6 @@ final class WakeSettings {
                 }));
         row(wakeList, R.string.wol_port, String.valueOf(p.sp.getInt("wol_port", 9)),
                 () -> editInt(R.string.wol_port, "wol_port", 9));
-
-        pubList.removeAllViews();
-        row(pubList, R.string.pub_host, value("pub_host", R.string.ssh_not_set),
-                () -> edit(R.string.pub_host, R.string.pub_host_hint, "pub_host", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI, v -> {
-                    if (v.matches(".*[\\s/:].*")) return a.getString(R.string.pub_host_bad);
-                    p.put("pub_host", v);
-                    return null;
-                }));
-        if (p.pubOn()) {
-            row(pubList, R.string.pub_wol_port, String.valueOf(p.pubWolPort()), () -> editInt(R.string.pub_wol_port, "pub_wol_port", 9));
-            row(pubList, R.string.pub_pc_port, String.valueOf(p.pubPcPort()), () -> editInt(R.string.pub_pc_port, "pub_pc_port", Net.PC_PORT));
-        }
 
         routerList.removeAllViews();
         Switch sw = new Switch(a);

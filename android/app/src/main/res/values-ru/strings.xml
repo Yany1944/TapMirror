@@ -291,15 +291,6 @@
     <string name="wol_port">Порт</string>
     <string name="port_bad">От 1 до 65535</string>
     <string name="wol_hint">ПК сам сообщает свой MAC. В BIOS и настройках сетевой карты ПК должен быть включён Wake-on-LAN.</string>
-    <!-- белый (публичный) IP -->
-    <string name="pub_section">Белый IP</string>
-    <string name="pub_host">Публичный адрес</string>
-    <string name="pub_host_hint">Ваш белый IP или DDNS-имя, например 203.0.113.5</string>
-    <string name="pub_host_bad">Только адрес, без http:// и порта</string>
-    <string name="pub_wol_port">Порт для включения</string>
-    <string name="pub_pc_port">Порт для выключения</string>
-    <string name="pub_hint">Для роутера с белым IP. Включение: пробросьте указанный UDP-порт (обычно 9) на ПК или на широковещательный адрес. Выключение: пробросьте UDP 27199 на ПК. Так работает только выключение ПК, и только сопряжённого с этим телефоном; всё остальное работает в домашней сети.</string>
-    <string name="wake_sent_public">Сигнал пробуждения отправлен на публичный адрес для %1$s</string>
     <string name="ssh_section">Через роутер</string>
     <string name="ssh_on">Будить из любой сети</string>
     <string name="ssh_host">Адрес роутера</string>

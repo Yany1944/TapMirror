@@ -386,28 +386,11 @@ public class MainActivity extends Activity {
                     Ui.connectCard(card, R.drawable.ic_wifi_off, getString(R.string.conn_offline, name), getString(R.string.conn_offline_body),
                             getString(R.string.ctl_wake), v -> wake(), true, v -> checkLink());
                     ((android.widget.Button) card.findViewById(R.id.btnConnWake)).setText(R.string.conn_retry);
-                    showShutdownButton(card);
                 } else {
                     Ui.connectCard(card, R.drawable.ic_wifi_off, getString(R.string.conn_offline, name), getString(R.string.conn_offline_body),
                             getString(R.string.conn_retry), v -> checkLink(), false, null);
-                    showShutdownButton(card);
                 }
         }
-    }
-
-    /** With a public address set, "Shut down" stays reachable on the offline card: it goes over the internet. */
-    private void showShutdownButton(View card) {
-        android.widget.Button off = card.findViewById(R.id.btnConnOff);
-        if (!p.pubOn() || !remote.paired()) return;
-        off.setVisibility(View.VISIBLE);
-        off.setOnClickListener(v -> new android.app.AlertDialog.Builder(this)
-                .setTitle(remote.name())
-                .setMessage(R.string.power_shutdown_q)
-                .setPositiveButton(R.string.power_shutdown, (d, w) -> remote.async((reply, err) ->
-                        Toast.makeText(this, err == null ? getString(R.string.done) : err, Toast.LENGTH_SHORT).show(),
-                        "POWER", "a", "shutdown"))
-                .setNegativeButton(android.R.string.cancel, null)
-                .show());
     }
 
     /** Wake-on-LAN: on this network, and through the router if set up. */

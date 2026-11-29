@@ -264,26 +264,8 @@ final class Remote {
      * didn't answer (asleep, off, other network). Throws if not paired or no Wi-Fi.
      */
     Net.Msg call(String type, String... kv) throws Exception {
-        // Shutting down is the one command that also goes over the internet (a forwarded port on the
-        // router's public address), when the PC doesn't answer on the local network or there is none.
-        boolean viaPublic = p.pubOn() && "POWER".equals(type) && kv.length >= 2 && "a".equals(kv[0]) && "shutdown".equals(kv[1]);
-        Net.Msg r = null;
-        try {
-            r = callTo(socket(), pcAddr(), type, kv);
-        } catch (Exception e) {
-            if (!viaPublic) throw e;
-        }
-        if (r != null || !viaPublic) return r;
-        InetSocketAddress to = new InetSocketAddress(InetAddress.getByName(p.pubHost()), p.pubPcPort());
-        try (DatagramSocket s = new DatagramSocket()) {
-            Thread rx = new Thread(() -> receive(s), "remote-rx-public");
-            rx.setDaemon(true);
-            rx.start();
-            return callTo(s, to, type, kv);
-        }
-    }
-
-    private Net.Msg callTo(DatagramSocket s, InetSocketAddress to, String type, String... kv) throws Exception {
+        DatagramSocket s = socket();
+        InetSocketAddress to = pcAddr();
         for (int round = 0; round < 3; round++) {
             long n = nextSeq();
             byte[] d = sealed(n, type, kv);
