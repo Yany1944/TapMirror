@@ -77,7 +77,7 @@ public class MainActivity extends Activity {
     private final Runnable recheck = new Runnable() {
         @Override
         public void run() {
-            if (resumed && (tab == TAB_CONTROL || tab == TAB_MEDIA) && link == LINK_OFFLINE) checkLink();
+            if (resumed && (tab == TAB_CONTROL || tab == TAB_MEDIA) && link == LINK_OFFLINE) checkLink(true);
             handler.postDelayed(this, 8000);
         }
     };
@@ -267,6 +267,11 @@ public class MainActivity extends Activity {
 
     /** Works out what the PC and Media tabs can show, asking the PC if needed. */
     void checkLink() {
+        checkLink(false);
+    }
+
+    /** {@code quiet}: the screen stays as it is until there is a result, so nothing moves under the finger. */
+    private void checkLink(boolean quiet) {
         if (p.pcId() == null) {
             setLink(LINK_NO_PC);
             return;
@@ -283,7 +288,7 @@ public class MainActivity extends Activity {
         }
         if (linkChecking) return;
         linkChecking = true;
-        if (link != LINK_ONLINE) setLink(LINK_CHECKING);
+        if (link != LINK_ONLINE && !quiet) setLink(LINK_CHECKING);
         new Thread(() -> {
             Net.Msg r = null;
             try {

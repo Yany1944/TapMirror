@@ -186,7 +186,7 @@ On the PC, `%APPDATA%\TapMirror\TapMirror.ini` holds the scrcpy folder, an optio
 
 What worked: mirroring with root and debugging being put back, pairing for remote control, moving the pointer, the PC screen on the phone, the window list, media information and cover, per-app volume list, updates.
 
-Not tested yet: the new pairing dialogs and 60/90 frames per second on a real phone (0.4.0), waking through a real router, the pairing window that opens by itself (0.3.2), Android 11 to 16, KernelSU and APatch, Windows 10, a PC with Windows Firewall on, several phones at once. Many gestures and remote functions had little testing. A short "works" or "doesn't work" in an issue helps a lot.
+Not tested yet: 90 frames per second on a real phone (60 at 1280 is confirmed), waking through a real router, the pairing window that opens by itself (0.3.2), Android 11 to 16, KernelSU and APatch, Windows 10, a PC with Windows Firewall on, several phones at once. Many gestures and remote functions had little testing. A short "works" or "doesn't work" in an issue helps a lot.
 
 ## Known issues and limitations
 

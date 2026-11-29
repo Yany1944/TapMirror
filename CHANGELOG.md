@@ -6,11 +6,18 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
-## [0.4.1] - 2026-11-29
+## [0.4.2] - 2026-11-29
+
+If you installed a test build named 0.4.1 on the phone, uninstall it first and pair again: it was signed with another key, so Android can't update it. From 0.4.0 and older it updates as usual. / Если на телефоне стоит тестовая сборка 0.4.1, сначала удалите её, а потом выполните сопряжение заново: она подписана другим ключом, и Android не может её обновить. С 0.4.0 и старше обновляется как обычно.
+
+### Fixed
+
+- Looking for an offline PC again every few seconds no longer moves things on the screen. / Повторный поиск недоступного ПК каждые несколько секунд больше не сдвигает элементы на экране.
+- Against the test builds 0.4.1: the app crashed when the PC stopped answering. / По сравнению с тестовыми сборками 0.4.1: приложение вылетало, когда ПК переставал отвечать.
 
 ### Changed
 
-- The PC tab keeps the Power section (turn on, lock, sleep, restart, shut down) under the "doesn't answer" card, so "Turn on" (Wake-on-LAN or through the router over SSH) is within reach from any network. / Вкладка «ПК» оставляет раздел «Питание» (включить, блокировка, сон, перезагрузка, выключить) под карточкой «не отвечает», поэтому «Включить» (Wake-on-LAN или через роутер по SSH) доступно из любой сети.
+- The PC tab keeps the Power section (turn on, lock, sleep, restart, shut down) under the "doesn't answer" card, so "Turn on" (Wake-on-LAN or through the router over SSH) is within reach from any network. By limon. / Вкладка «ПК» оставляет раздел «Питание» (включить, блокировка, сон, перезагрузка, выключить) под карточкой «не отвечает», поэтому «Включить» (Wake-on-LAN или через роутер по SSH) доступно из любой сети. Автор - limon.
 
 ## [0.4.0] - 2026-11-29
 

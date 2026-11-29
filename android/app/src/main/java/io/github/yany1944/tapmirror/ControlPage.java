@@ -201,6 +201,9 @@ final class ControlPage {
         ViewGroup off = page.findViewById(R.id.ctlPowerOffline);
         View header = page.findViewById(R.id.powerHeader), grid = page.findViewById(R.id.powerGrid);
         if (powerIndex < 0) powerIndex = body.indexOfChild(header);
+        // an animated removal keeps the old parent until it ends, and then the view can't be added elsewhere
+        android.animation.LayoutTransition anim = body.getLayoutTransition();
+        body.setLayoutTransition(null);
         if (offline && header.getParent() == body) {
             body.removeView(header);
             body.removeView(grid);
@@ -212,6 +215,7 @@ final class ControlPage {
             body.addView(header, powerIndex);
             body.addView(grid, powerIndex + 1);
         }
+        body.setLayoutTransition(anim);
         off.setVisibility(offline ? View.VISIBLE : View.GONE);
     }
 
@@ -223,7 +227,9 @@ final class ControlPage {
         page.findViewById(R.id.ctlBody).setVisibility(on ? View.VISIBLE : View.GONE);
         View card = page.findViewById(R.id.ctlConnect);
         card.setVisibility(on ? View.GONE : View.VISIBLE);
-        movePower(st == MainActivity.LINK_OFFLINE);
+        // an offline PC is looked for again every few seconds: Power stays during the check
+        boolean checkingAgain = st == MainActivity.LINK_CHECKING && page.findViewById(R.id.ctlPowerOffline).getVisibility() == View.VISIBLE;
+        movePower(st == MainActivity.LINK_OFFLINE || checkingAgain);
         a.renderStatusLine(page.findViewById(R.id.tvCtlStatus), page.findViewById(R.id.ivCtlDot));
         if (!on) a.fillConnectCard(card, R.drawable.ic_computer);
         if (on && appsOpen && !appsLoaded) loadApps();
