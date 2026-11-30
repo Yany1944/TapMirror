@@ -11,6 +11,7 @@ import java.io.OutputStream;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 
 /**
@@ -30,6 +31,8 @@ final class RouterLink {
     private final Consumer<Net.Msg> sink;
     private final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor();
 
+    // not synchronized: input must be able to give up at once while another thread is connecting
+    private final ReentrantLock lock = new ReentrantLock();
     private Session session;
     private ChannelDirectTCPIP ch;
     private OutputStream out;
@@ -68,11 +71,38 @@ final class RouterLink {
      * Sends one message to the PC through the router, connecting first if needed. Blocking.
      * Returns false without sending if that took until after {@code deadline} (elapsedRealtime).
      */
-    synchronized boolean send(byte[] d, long deadline) throws Exception {
+    boolean send(byte[] d, long deadline) throws Exception {
+        lock.lock();
+        try {
+            if (late(deadline)) return false;
+            open();
+            if (late(deadline)) return false;
+            write(d);
+            return true;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** Sends only if the connection is open and free right now; false otherwise. Never waits to connect. */
+    boolean sendIfOpen(byte[] d) throws Exception {
+        if (!lock.tryLock()) return false;
+        try {
+            if (!isOpen()) return false;
+            write(d);
+            return true;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private boolean isOpen() {
+        return ch != null && ch.isConnected() && session != null && session.isConnected()
+                && target != null && target.equals(p.pcIp()) && Ssh.settings(p).equals(settings);
+    }
+
+    private void write(byte[] d) throws Exception {
         if (d.length > 65535) throw new IllegalArgumentException("too long");
-        if (late(deadline)) return false;
-        open();
-        if (late(deadline)) return false;
         byte[] frame = new byte[d.length + 2];
         frame[0] = (byte) (d.length >>> 8);
         frame[1] = (byte) d.length;
@@ -85,7 +115,6 @@ final class RouterLink {
             throw e;
         }
         lastUsed = System.currentTimeMillis();
-        return true;
     }
 
     private static boolean late(long deadline) {
@@ -101,7 +130,7 @@ final class RouterLink {
             settings = now;
             notBefore = 0;
         }
-        if (ch != null && ch.isConnected() && session != null && session.isConnected() && ip.equals(target)) return;
+        if (isOpen()) return;
         closeChannel();
         if (session == null || !session.isConnected()) {
             if (session != null) session.disconnect();
@@ -168,13 +197,17 @@ final class RouterLink {
                 byte[] d = new byte[len];
                 if (!readFull(in, d, len)) break;
                 Net.Msg m = Net.Msg.parse(d, 0, len);
-                if (m != null) sink.accept(m);
+                // only what belongs to the remote control of a paired PC
+                if (m != null && (m.type.equals("SEC") || m.type.equals("UNPAIRED"))) sink.accept(m);
             }
         } catch (Exception e) {
             Log.i(TAG, "router: " + e);
         }
-        synchronized (this) {
+        lock.lock();
+        try {
             if (ch == c) closeChannel();
+        } finally {
+            lock.unlock();
         }
     }
 
@@ -188,8 +221,13 @@ final class RouterLink {
         return true;
     }
 
-    private synchronized void closeIfIdle() {
-        if (session != null && System.currentTimeMillis() - lastUsed > IDLE_MS) close();
+    private void closeIfIdle() {
+        if (!lock.tryLock()) return; // in use
+        try {
+            if (session != null && System.currentTimeMillis() - lastUsed > IDLE_MS) close();
+        } finally {
+            lock.unlock();
+        }
     }
 
     private void closeChannel() {
@@ -200,10 +238,15 @@ final class RouterLink {
     }
 
     /** Drops the connection; the next message connects again. */
-    synchronized void close() {
-        closeChannel();
-        if (session != null) session.disconnect();
-        session = null;
+    void close() {
+        lock.lock();
+        try {
+            closeChannel();
+            if (session != null) session.disconnect();
+            session = null;
+        } finally {
+            lock.unlock();
+        }
     }
 
     static boolean isIpv4(String s) {

@@ -307,8 +307,7 @@ final class Remote {
     void fire(String type, String... kv) {
         // what isn't sent soon is dropped: a click must not land seconds later, somewhere else. Letting go
         // of a button or key always goes out, or it would stay pressed on the PC.
-        boolean release = false;
-        for (int i = 0; i + 1 < kv.length; i += 2) if (kv[i].equals("s") && kv[i + 1].equals("up")) release = true;
+        boolean release = isRelease(type, kv);
         long deadline = release ? Long.MAX_VALUE : android.os.SystemClock.elapsedRealtime() + INPUT_MS;
         input.execute(() -> {
             try {
@@ -316,12 +315,37 @@ final class Remote {
                 byte[] d = sealed(nextSeq(), type, kv);
                 if (viaRouter && router.ready()) {
                     lookHere();
-                    router.send(d, deadline);
+                    // input never waits for connecting; letting go does, it must arrive
+                    if (release) router.send(d, deadline);
+                    else if (!router.sendIfOpen(d)) reopen();
                 } else {
                     Net.send(socket(), pcAddr(), d);
                 }
             } catch (Exception e) {
                 Log.w(TAG, "fire " + type + ": " + e);
+            }
+        });
+    }
+
+    /** A button or key let go. */
+    private static boolean isRelease(String type, String... kv) {
+        if (!"BTN".equals(type) && !"KEYS".equals(type)) return false;
+        for (int i = 0; i + 1 < kv.length; i += 2) if ("s".equals(kv[i]) && "up".equals(kv[i + 1])) return true;
+        return false;
+    }
+
+    private final java.util.concurrent.atomic.AtomicBoolean reopening = new java.util.concurrent.atomic.AtomicBoolean();
+
+    /** Opens the router's connection beside the input, so the touchpad works again after a pause. */
+    private void reopen() {
+        if (!reopening.compareAndSet(false, true)) return;
+        pool.execute(() -> {
+            try {
+                call("PING");
+            } catch (Exception e) {
+                Log.w(TAG, "reopen: " + e);
+            } finally {
+                reopening.set(false);
             }
         });
     }
