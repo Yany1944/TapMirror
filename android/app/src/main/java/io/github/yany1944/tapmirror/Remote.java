@@ -137,7 +137,6 @@ final class Remote {
         if (wifi == null) throw new IllegalStateException(app.getString(R.string.err_no_wifi));
         if (sock != null && wifi.equals(boundTo)) return sock;
         if (sock != null) sock.close();
-        viaRouter = false; // another network: maybe home, try here first
         sock = Net.openSocket(wifi);
         boundTo = wifi;
         DatagramSocket s = sock;
@@ -254,17 +253,35 @@ final class Remote {
         return n;
     }
 
-    /** Realtime input (mouse, scroll): sent in order, no answer, no retry. */
+    /** Input older than this when its turn comes is dropped: a click a second late lands on the wrong thing. */
+    private static final long STALE_MS = 700;
+
+    /**
+     * Realtime input (mouse, scroll): sent in order, no answer, no retry. Through the router only if
+     * the connection is open already: input never waits for connecting (it would arrive seconds late).
+     */
     void fire(String type, String... kv) {
+        long at = System.currentTimeMillis();
         input.execute(() -> {
             try {
+                if (System.currentTimeMillis() - at > STALE_MS && !isRelease(type, kv)) return;
                 byte[] d = sealed(nextSeq(), type, kv);
-                if (viaRouter && router.ready()) router.send(d);
-                else Net.send(socket(), pcAddr(), d);
+                if (viaRouter && router.ready()) {
+                    if (!router.sendIfOpen(d)) Log.i(TAG, "fire " + type + ": the router link isn't open, dropped");
+                } else {
+                    Net.send(socket(), pcAddr(), d);
+                }
             } catch (Exception e) {
                 Log.w(TAG, "fire " + type + ": " + e);
             }
         });
+    }
+
+    /** A button or key let go: always sent, even late, or it would stay held on the PC. */
+    private static boolean isRelease(String type, String... kv) {
+        if (!"BTN".equals(type) && !"KEYS".equals(type)) return false;
+        for (int i = 0; i + 1 < kv.length; i += 2) if ("s".equals(kv[i]) && "up".equals(kv[i + 1])) return true;
+        return false;
     }
 
     /** A command that must keep its order with input (typing, keys): on the input thread, with retries. */
@@ -278,61 +295,59 @@ final class Remote {
         });
     }
 
-    /**
-     * Sends a command and waits for the answer. Blocking. Returns the answer, or null if the PC
-     * didn't answer (asleep, off, other network). Throws if not paired or no Wi-Fi.
-     */
-    Net.Msg call(String type, String... kv) throws Exception {
-        if (!router.ready()) return callLocal(type, kv);
-        if (!paired()) throw new IllegalStateException(app.getString(R.string.ctl_not_paired));
-        if (viaRouter) {
-            Net.Msg r = callRouter(type, kv);
-            if (r != null) return r;
+    /** The Wi-Fi network (or none) we were on when the PC answered only through the router. */
+    private volatile Network routerNet;
+
+    /** One way to the PC: how to send, and how long to wait for the answer after each try. */
+    private static final class Route {
+        final boolean router;
+        final Sender out;
+        final int[] waits;
+
+        Route(boolean router, Sender out, int[] waits) {
+            this.router = router;
+            this.out = out;
+            this.waits = waits;
         }
-        if (Net.wifi(app) != null) {
-            Net.Msg r = callLocal(type, kv);
-            if (r != null) {
-                viaRouter = false;
-                return r;
-            }
-        }
-        if (viaRouter) return null; // the router was asked first
-        Net.Msg r = callRouter(type, kv);
-        if (r != null) viaRouter = true;
-        return r;
     }
 
     private interface Sender {
         void send(byte[] d) throws Exception;
     }
 
-    private Net.Msg callLocal(String type, String... kv) throws Exception {
+    /**
+     * Sends a command and waits for the answer. Blocking. Returns the answer, or null if the PC
+     * didn't answer (asleep, off, other network). Throws if not paired, or no Wi-Fi and no router.
+     * <p>
+     * Here and through the router it is the same sealed message with the same number, so a command
+     * that reached the PC one way and is sent again the other way is not run twice: the PC answers
+     * a repeated number with its saved answer.
+     */
+    Net.Msg call(String type, String... kv) throws Exception {
+        if (!router.ready()) return callOn(new Route[]{local()}, type, kv);
+        if (!paired()) throw new IllegalStateException(app.getString(R.string.ctl_not_paired));
+        Network wifi = Net.wifi(app);
+        // another network than when the router took over (home again?): here first
+        if (viaRouter && !java.util.Objects.equals(wifi, routerNet)) viaRouter = false;
+        Route viaR = new Route(true, router::send, new int[]{6000});
+        Route[] order = wifi == null ? new Route[]{viaR}
+                : viaRouter ? new Route[]{viaR, local()} : new Route[]{local(), viaR};
+        return callOn(order, type, kv);
+    }
+
+    private Route local() throws Exception {
         DatagramSocket s = socket();
         InetSocketAddress to = pcAddr();
         // UDP gets lost: three tries, soon one after another
-        return callWith(d -> Net.send(s, to, d), new int[]{500, 800, 800}, type, kv);
+        return new Route(false, d -> Net.send(s, to, d), new int[]{500, 800, 800});
     }
 
-    /** Through the home router. Null, with {@link RouterLink#error} set, if that didn't work. */
-    private Net.Msg callRouter(String type, String... kv) {
-        try {
-            // one try with a long wait: the connection doesn't lose messages, but mobile data is slow
-            Net.Msg r = callWith(router::send, new int[]{6000}, type, kv);
-            if (r == null) {
-                router.close(); // may be half dead: a new one next time
-                router.error = app.getString(R.string.router_no_answer);
-            } else {
-                router.error = null;
-            }
-            return r;
-        } catch (Exception e) {
-            Log.w(TAG, "via router: " + e);
-            router.error = e.getMessage() != null ? e.getMessage() : e.toString();
-            return null;
-        }
+    /** Next time, try this network before the router (the PC tab checks the link this way). */
+    void preferLocal() {
+        viaRouter = false;
     }
 
-    private Net.Msg callWith(Sender out, int[] waits, String type, String... kv) throws Exception {
+    private Net.Msg callOn(Route[] routes, String type, String... kv) throws Exception {
         for (int round = 0; round < 3; round++) {
             long n = nextSeq();
             byte[] d = sealed(n, type, kv);
@@ -340,13 +355,42 @@ final class Remote {
             waiting.put(n, q);
             try {
                 Net.Msg r = null;
-                // same number on a repeat: the PC runs it once and sends the saved answer again
-                for (int attempt = 0; attempt < waits.length && r == null; attempt++) {
-                    out.send(d);
-                    r = q.poll(waits[attempt], TimeUnit.MILLISECONDS);
+                Route answered = null;
+                int sent = 0;
+                for (Route route : routes) {
+                    if (route.router) router.error = null;
+                    try {
+                        // same number on a repeat: the PC runs it once and sends the saved answer again
+                        for (int attempt = 0; attempt < route.waits.length && r == null; attempt++) {
+                            route.out.send(d);
+                            sent++;
+                            r = q.poll(route.waits[attempt], TimeUnit.MILLISECONDS);
+                        }
+                    } catch (Exception e) {
+                        if (routes.length == 1 && !route.router) throw e;
+                        Log.w(TAG, (route.router ? "via router: " : "here: ") + e);
+                        if (route.router) router.error = e.getMessage() != null ? e.getMessage() : e.toString();
+                    }
+                    if (r != null) {
+                        answered = route;
+                        break;
+                    }
+                    if (route.router && sent > 0 && router.error == null) {
+                        router.close(); // may be half dead: a new one next time
+                        router.error = app.getString(R.string.router_no_answer);
+                    }
                 }
                 if (r == null) return null;
-                if ("ERR".equals(r.type) && fixFrom(r)) continue; // fixed: send again with a new number
+                if (answered.router) {
+                    viaRouter = true;
+                    routerNet = Net.wifi(app);
+                    router.error = null;
+                } else if (routes.length > 1) {
+                    viaRouter = false;
+                }
+                // ERR boot/seq: fixed, so send again with a new number. Only when this message can't
+                // have run already: once it went out more than once, a new number could run it twice.
+                if ("ERR".equals(r.type) && fixFrom(r) && (sent == 1 || "boot".equals(r.get("err")))) continue;
                 unpaired = false;
                 return r;
             } finally {
@@ -389,6 +433,7 @@ final class Remote {
      * and asks again. Blocking.
      */
     Net.Msg connect() throws Exception {
+        if (Net.wifi(app) != null) preferLocal(); // maybe home again: here before the router
         Net.Msg r = call("PING");
         if (r != null) {
             saveMacs(r.get("mac"));

@@ -178,7 +178,8 @@ namespace TapMirror
         /// opened for it over SSH (2 bytes of length, then the message; length 0 keeps the line alive).
         /// Each is passed to this PC's own UDP port from a loopback socket, and the answers to that socket
         /// go back the same way, so the messages are handled exactly as on the local network. Nothing new is
-        /// reachable this way: the UDP port is open to the network anyway, and every command is sealed.
+        /// reachable this way: only sealed messages (SEC) pass, both ways, so pairing, mirroring and the
+        /// rest of the unsealed protocol stay on the local network.
         /// </summary>
         static void Relay(TcpClient c, NetworkStream stream)
         {
@@ -196,7 +197,7 @@ namespace TapMirror
                         {
                             var from = new IPEndPoint(IPAddress.Any, 0);
                             byte[] d = udp.Receive(ref from);
-                            if (d.Length == 0 || d.Length > 65535 || !from.Equals(pc)) continue;
+                            if (d.Length == 0 || d.Length > 65535 || !from.Equals(pc) || !IsSealed(d)) continue;
                             var frame = new byte[d.Length + 2];
                             frame[0] = (byte)(d.Length >> 8);
                             frame[1] = (byte)d.Length;
@@ -216,12 +217,22 @@ namespace TapMirror
                         if (len == 0) continue;
                         var d = new byte[len];
                         if (!ReadFull(stream, d, len)) break;
-                        udp.Send(d, len, pc);
+                        // only sealed commands of paired phones: no pairing, mirroring or HELLO this way
+                        if (IsSealed(d)) udp.Send(d, len, pc);
                     }
                 }
                 catch (Exception) { } // gone or silent
             }
             Log.Write("relay: closed");
+        }
+
+        static readonly byte[] SecHead = System.Text.Encoding.ASCII.GetBytes("TAPMIRROR/1 SEC ");
+
+        static bool IsSealed(byte[] d)
+        {
+            if (d.Length <= SecHead.Length) return false;
+            for (int i = 0; i < SecHead.Length; i++) if (d[i] != SecHead[i]) return false;
+            return true;
         }
 
         static bool ReadFull(NetworkStream s, byte[] buf, int len)

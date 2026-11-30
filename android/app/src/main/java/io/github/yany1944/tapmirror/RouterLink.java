@@ -11,6 +11,7 @@ import java.io.OutputStream;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 
 /**
@@ -30,6 +31,8 @@ final class RouterLink {
     private final Consumer<Net.Msg> sink;
     private final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor();
 
+    // not synchronized: input must be able to give up at once while another thread is connecting
+    private final ReentrantLock lock = new ReentrantLock();
     private Session session;
     private ChannelDirectTCPIP ch;
     private OutputStream out;
@@ -52,9 +55,36 @@ final class RouterLink {
     }
 
     /** Sends one message to the PC through the router, connecting first if needed. Blocking. */
-    synchronized void send(byte[] d) throws Exception {
+    void send(byte[] d) throws Exception {
+        lock.lock();
+        try {
+            open();
+            write(d);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** Sends only if the connection is open and free right now; false otherwise. Never waits. */
+    boolean sendIfOpen(byte[] d) {
+        if (!lock.tryLock()) return false;
+        try {
+            if (!isOpen()) return false;
+            write(d);
+            return true;
+        } catch (Exception e) {
+            return false;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private boolean isOpen() {
+        return ch != null && ch.isConnected() && session != null && session.isConnected() && target != null && target.equals(p.pcIp());
+    }
+
+    private void write(byte[] d) throws Exception {
         if (d.length > 65535) throw new IllegalArgumentException("too long");
-        open();
         byte[] frame = new byte[d.length + 2];
         frame[0] = (byte) (d.length >>> 8);
         frame[1] = (byte) d.length;
@@ -71,7 +101,7 @@ final class RouterLink {
 
     private void open() throws Exception {
         String ip = p.pcIp();
-        if (ch != null && ch.isConnected() && session != null && session.isConnected() && ip.equals(target)) return;
+        if (isOpen()) return;
         closeChannel();
         if (session == null || !session.isConnected()) {
             if (session != null) session.disconnect();
@@ -126,13 +156,17 @@ final class RouterLink {
                 byte[] d = new byte[len];
                 if (!readFull(in, d, len)) break;
                 Net.Msg m = Net.Msg.parse(d, 0, len);
-                if (m != null) sink.accept(m);
+                // only sealed answers: this way is for the remote control of a paired PC, nothing else
+                if (m != null && "SEC".equals(m.type)) sink.accept(m);
             }
         } catch (Exception e) {
             Log.i(TAG, "router: " + e);
         }
-        synchronized (this) {
+        lock.lock();
+        try {
             if (ch == c) closeChannel();
+        } finally {
+            lock.unlock();
         }
     }
 
@@ -146,8 +180,13 @@ final class RouterLink {
         return true;
     }
 
-    private synchronized void closeIfIdle() {
-        if (session != null && System.currentTimeMillis() - lastUsed > IDLE_MS) close();
+    private void closeIfIdle() {
+        lock.lock();
+        try {
+            if (session != null && System.currentTimeMillis() - lastUsed > IDLE_MS) close();
+        } finally {
+            lock.unlock();
+        }
     }
 
     private void closeChannel() {
@@ -158,10 +197,15 @@ final class RouterLink {
     }
 
     /** Drops the connection; the next message connects again. */
-    synchronized void close() {
-        closeChannel();
-        if (session != null) session.disconnect();
-        session = null;
+    void close() {
+        lock.lock();
+        try {
+            closeChannel();
+            if (session != null) session.disconnect();
+            session = null;
+        } finally {
+            lock.unlock();
+        }
     }
 
     static boolean isIpv4(String s) {
