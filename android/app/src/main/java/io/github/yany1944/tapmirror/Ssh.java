@@ -116,6 +116,39 @@ final class Ssh {
         return c.port == 22 ? c.host : "[" + c.host + "]:" + c.port;
     }
 
+    /** The key of the router in the settings is known (from an earlier connection). */
+    static boolean known(Prefs p) {
+        return new Tofu(p, alias(fromPlainPrefs(p))).known() != null;
+    }
+
+    private static Config fromPlainPrefs(Prefs p) {
+        Config c = new Config();
+        c.host = p.sp.getString("ssh_host", "").trim();
+        c.port = p.sp.getInt("ssh_port", 22);
+        return c;
+    }
+
+    /** Changes when anything about the login does. The secrets stay encrypted. */
+    static String settings(Prefs p) {
+        StringBuilder s = new StringBuilder();
+        for (String k : new String[]{"ssh_host", "ssh_user", "ssh_password", "ssh_key", "ssh_passphrase", "ssh_known"}) {
+            s.append(p.sp.getString(k, "")).append('\n');
+        }
+        return s.append(p.sp.getInt("ssh_port", 22)).append(p.sp.getBoolean("ssh_use_key", false)).toString();
+    }
+
+    /** The router refused the login or showed another key: trying again won't help. */
+    static boolean isLoginError(Exception e) {
+        Throwable c = e.getCause();
+        String m = c == null ? "" : String.valueOf(c.getMessage());
+        return m.contains("Auth fail") || m.contains("Auth cancel") || m.contains("HostKey") || m.contains("invalid private");
+    }
+
+    /** The command ran on the router and reported an error. */
+    static boolean isCommandError(Exception e) {
+        return e instanceof Failed;
+    }
+
     /** SHA256:... of the router key we trust, or null. */
     static String fingerprint(Prefs p) {
         String k = p.sp.getString("ssh_known", "");

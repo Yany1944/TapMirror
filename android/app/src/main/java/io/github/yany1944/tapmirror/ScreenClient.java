@@ -104,6 +104,8 @@ final class ScreenClient {
         String error = null;
         Socket mine = null;
         try {
+            // the picture needs the local network; it would be too slow through the router anyway
+            if (r.viaRouter() && !r.tryHere()) throw new Exception(app.getString(R.string.scr_router));
             Net.Msg m = r.call("SCREEN", "w", Integer.toString(width), "f", Integer.toString(fps), "m", Integer.toString(monitor));
             if (m == null) throw new Exception(app.getString(R.string.ctl_no_answer, r.name()));
             if (!"SCREEN".equals(m.type)) throw new Exception(app.getString(R.string.scr_failed));

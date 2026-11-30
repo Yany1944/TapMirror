@@ -191,6 +191,7 @@
     <string name="mode_screen">Экран</string>
     <string name="scr_connecting">Подключение к экрану…</string>
     <string name="scr_failed">ПК не может показать экран</string>
+    <string name="scr_router">Экран работает только в домашней сети. Через роутер доступны тачпад, клавиатура, медиа и питание.</string>
     <string name="scr_lost">Нет изображения. Если на ПК включён брандмауэр, выберите в меню трея «Allow through Windows Firewall».</string>
     <string name="scr_fullscreen">Во весь экран</string>
     <string name="scr_close">Закрыть</string>
@@ -317,7 +318,7 @@
     <string name="ssh_test_ok">Подключено. %1$s\n\nКлюч роутера: %2$s</string>
     <string name="ssh_reset_key">Забыть ключ роутера</string>
     <string name="ssh_reset_key_q">Только если вы сбросили или заменили роутер. Сохранённый ключ: %1$s</string>
-    <string name="ssh_hint">Роутер с SSH и ether-wake (OpenWrt, Keenetic, ASUS Merlin…). Вне дома через него же идёт управление ПК (выключение, сон, тачпад, медиа), пробрасывать порты на роутере не нужно; роутер должен разрешать проброс по SSH (dropbear по умолчанию разрешает). Пароль хранится зашифрованным. По мотивам limcore-wol от limon.</string>
+    <string name="ssh_hint">Роутер с SSH и ether-wake (OpenWrt, Keenetic, ASUS Merlin…). Вне дома через него же идёт управление ПК (выключение, сон, тачпад, медиа), пробрасывать порты на роутере не нужно; роутер должен разрешать проброс по SSH (dropbear по умолчанию разрешает). Сначала дома нажмите «Проверить подключение», чтобы телефон запомнил ключ роутера. Пароль хранится зашифрованным. По мотивам limcore-wol от limon.</string>
     <string name="ssh_err_no_host">Не указан адрес роутера</string>
     <string name="ssh_err_no_user">Не указан логин</string>
     <string name="ssh_err_command">Роутер вернул ошибку: %1$s</string>

@@ -36,6 +36,12 @@ final class RouterLink {
     private String target; // the PC address the channel goes to
     private long lastUsed;
 
+    // a router that refused: not asked again at once, routers block who keeps trying to log in
+    private String settings = "";
+    private volatile long notBefore; // also from the main thread, which must not wait for the lock
+    private long pause;
+    private Exception refused;
+
     /** Why the last try failed, for people; null after a success. */
     volatile String error;
 
@@ -48,13 +54,25 @@ final class RouterLink {
 
     /** The router is set up and we know the PC's address on the home network. */
     boolean ready() {
-        return Waker.routerOn(p) && isIpv4(p.pcIp());
+        // only a router whose key is known: the first login is the user's own (Check connection, or waking
+        // the PC), never one the app makes by itself on whatever network the phone happens to be
+        return Waker.routerOn(p) && isIpv4(p.pcIp()) && Ssh.known(p);
     }
 
-    /** Sends one message to the PC through the router, connecting first if needed. Blocking. */
-    synchronized void send(byte[] d) throws Exception {
+    /** The user asked to try again: no need to wait. */
+    void retryNow() {
+        notBefore = 0;
+    }
+
+    /**
+     * Sends one message to the PC through the router, connecting first if needed. Blocking.
+     * Returns false without sending if that took until after {@code deadline} (elapsedRealtime).
+     */
+    synchronized boolean send(byte[] d, long deadline) throws Exception {
         if (d.length > 65535) throw new IllegalArgumentException("too long");
+        if (late(deadline)) return false;
         open();
+        if (late(deadline)) return false;
         byte[] frame = new byte[d.length + 2];
         frame[0] = (byte) (d.length >>> 8);
         frame[1] = (byte) d.length;
@@ -67,19 +85,42 @@ final class RouterLink {
             throw e;
         }
         lastUsed = System.currentTimeMillis();
+        return true;
+    }
+
+    private static boolean late(long deadline) {
+        return android.os.SystemClock.elapsedRealtime() > deadline;
     }
 
     private void open() throws Exception {
         String ip = p.pcIp();
+        if (!isIpv4(ip)) throw new Exception(app.getString(R.string.ctl_no_pc));
+        String now = Ssh.settings(p);
+        if (!now.equals(settings)) {
+            close(); // another router or login
+            settings = now;
+            notBefore = 0;
+        }
         if (ch != null && ch.isConnected() && session != null && session.isConnected() && ip.equals(target)) return;
         closeChannel();
         if (session == null || !session.isConnected()) {
             if (session != null) session.disconnect();
             session = null;
-            Session s = Ssh.open(app, p, Ssh.fromPrefs(p));
-            s.setServerAliveInterval(15_000); // keeps a mobile network's NAT from dropping it
-            session = s;
+            if (android.os.SystemClock.elapsedRealtime() < notBefore && refused != null) throw refused;
+            try {
+                Session s = Ssh.open(app, p, Ssh.fromPrefs(p));
+                s.setServerAliveInterval(15_000); // keeps a mobile network's NAT from dropping it
+                session = s;
+                pause = 0;
+            } catch (Exception e) {
+                // 30 s, 1 min, 2 min, then every 5 min; after a wrong password or key at once 5 min
+                pause = Ssh.isLoginError(e) ? 300_000 : Math.min(300_000, Math.max(30_000, pause * 2));
+                notBefore = android.os.SystemClock.elapsedRealtime() + pause;
+                refused = e;
+                throw e;
+            }
         }
+        lastUsed = System.currentTimeMillis();
         ChannelDirectTCPIP c = (ChannelDirectTCPIP) session.openChannel("direct-tcpip");
         c.setHost(ip);
         c.setPort(Net.PC_PORT);
@@ -112,7 +153,8 @@ final class RouterLink {
             Ssh.run(app, session, "ping -c 1 -W 2 " + ip);
             return app.getString(R.string.router_pc_no_app);
         } catch (Exception e) {
-            return app.getString(R.string.router_pc_off);
+            // the ping ran and failed, or we lost the router itself
+            return Ssh.isCommandError(e) ? app.getString(R.string.router_pc_off) : e.getMessage();
         }
     }
 

@@ -12,11 +12,16 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
-- Control the PC from anywhere (mobile data, another Wi-Fi) through the home router that is already set up for waking the PC over SSH: the status, shut down, sleep, restart, lock, touchpad and media work as at home. The router opens an SSH tunnel to TapMirror on the PC, so no ports need to be forwarded. The status line says "connected through the router". If the PC doesn't answer, the card says whether it's off or on without TapMirror answering. / Управление ПК откуда угодно (мобильный интернет, чужой Wi-Fi) через домашний роутер, уже настроенный для включения ПК по SSH: статус, выключение, сон, перезагрузка, блокировка, тачпад и медиа работают как дома. Роутер открывает SSH-туннель до TapMirror на ПК, пробрасывать порты не нужно. В строке статуса написано «на связи через роутер». Если ПК не отвечает, карточка подсказывает, выключен он или включён, но TapMirror не отвечает.
+- Control the PC from anywhere (mobile data, another Wi-Fi) through the home router that is already set up for waking the PC over SSH: the status, shut down, sleep, restart, lock, touchpad and media work as at home. The router opens an SSH tunnel to TapMirror on the PC, so no ports need to be forwarded. First tap "Check connection" in the router settings at home, so the phone learns the router's key. The screen still needs the home network. By limon. The status line says "connected through the router". If the PC doesn't answer, the card says whether it's off or on without TapMirror answering. / Управление ПК откуда угодно (мобильный интернет, чужой Wi-Fi) через домашний роутер, уже настроенный для включения ПК по SSH: статус, выключение, сон, перезагрузка, блокировка, тачпад и медиа работают как дома. Роутер открывает SSH-туннель до TapMirror на ПК, пробрасывать порты не нужно. Сначала дома нажмите «Проверить подключение» в настройках роутера, чтобы телефон запомнил ключ роутера. Экрану по-прежнему нужна домашняя сеть. Автор - limon. В строке статуса написано «на связи через роутер». Если ПК не отвечает, карточка подсказывает, выключен он или включён, но TapMirror не отвечает.
 
 ### Changed
 
-- The PC app listens on TCP port 27199 from the start (before, only while the screen was shown), so the router can reach it. / Приложение на ПК слушает TCP-порт 27199 сразу после запуска (раньше только во время показа экрана), чтобы роутер мог до него достучаться.
+- The PC app listens on TCP port 27199 from the start (before, only while the screen was shown), so the router can reach it. Only sealed messages of paired phones go through it. / Приложение на ПК слушает TCP-порт 27199 сразу после запуска (раньше только во время показа экрана), чтобы роутер мог до него достучаться. Через него проходят только зашифрованные сообщения сопряжённых телефонов.
+
+### Fixed
+
+- A command whose answer got lost could run twice if other commands came in between. / Команда, ответ на которую потерялся, могла выполниться дважды, если между попытками приходили другие команды.
+- After looking for the PC on another network, the phone could keep a wrong address for it. / После поиска ПК в другой сети телефон мог запомнить для него неверный адрес.
 
 ## [0.4.2] - 2026-11-29
 

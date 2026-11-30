@@ -30,7 +30,8 @@ namespace TapMirror
 
         static TcpListener listener;
         static readonly Dictionary<string, Pending> pending = new Dictionary<string, Pending>();
-        static int watchers;
+        static int watchers, connections;
+        const int MaxConnections = 24;
 
         /// <summary>The monitors, left to right, in real pixels (the app is DPI aware).</summary>
         static System.Windows.Forms.Screen[] Monitors()
@@ -50,11 +51,6 @@ namespace TapMirror
         [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
         [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
 
-        /// <summary>
-        /// Answers SCREEN: starts listening if needed, returns the token, the chosen monitor's size and
-        /// the list of monitors. The cursor moves to the chosen monitor if it is on another one, so the
-        /// touchpad works on what the phone shows.
-        /// </summary>
         /// <summary>
         /// Starts listening on the TCP port if not yet. From the start, not only for the screen: the phone
         /// reaches this PC through the home router's SSH (a forwarded TCP connection) when it's away from home.
@@ -82,6 +78,11 @@ namespace TapMirror
             }
         }
 
+        /// <summary>
+        /// Answers SCREEN: starts listening if needed, returns the token, the chosen monitor's size and
+        /// the list of monitors. The cursor moves to the chosen monitor if it is on another one, so the
+        /// touchpad works on what the phone shows.
+        /// </summary>
         public static string[] Offer(Crypto.Keys keys, int width, int monitor, int fps)
         {
             string why = Listen();
@@ -120,13 +121,26 @@ namespace TapMirror
                 TcpClient c;
                 try { c = listener.AcceptTcpClient(); }
                 catch (Exception) { return; }
-                new Thread(() => Serve(c)) { IsBackground = true, Name = "screen" }.Start();
+                // anyone on the network can connect; they must not use up the PC's threads
+                if (Interlocked.Increment(ref connections) > MaxConnections)
+                {
+                    Interlocked.Decrement(ref connections);
+                    c.Close();
+                    continue;
+                }
+                new Thread(() =>
+                {
+                    try { Serve(c); }
+                    finally { Interlocked.Decrement(ref connections); }
+                }) { IsBackground = true, Name = "screen" }.Start();
             }
         }
 
         static void Serve(TcpClient c)
         {
             Pending p = null;
+            // whoever hasn't shown a token or a paired phone's message by then is cut off
+            var limit = new Timer(x => c.Close(), null, 10000, Timeout.Infinite);
             try
             {
                 c.NoDelay = true;
@@ -136,7 +150,7 @@ namespace TapMirror
                 // 'R': the phone's messages through the home router (see Relay); else the screen token
                 int first = stream.ReadByte();
                 if (first < 0) return;
-                if (first == 'R') { Relay(c, stream); return; }
+                if (first == 'R') { Relay(c, stream, limit); return; }
                 // the token: 32 hex characters and a newline
                 var tok = new byte[33];
                 tok[0] = (byte)first;
@@ -154,6 +168,7 @@ namespace TapMirror
                     foreach (var k in new List<string>(pending.Keys)) if (pending[k].Until < DateTime.UtcNow) pending.Remove(k);
                 }
                 if (p == null || p.Until < DateTime.UtcNow) return;
+                limit.Dispose();
                 Interlocked.Increment(ref watchers);
                 Log.Write("screen: phone watching from " + c.Client.RemoteEndPoint);
                 Stream(stream, p);
@@ -164,6 +179,7 @@ namespace TapMirror
             }
             finally
             {
+                limit.Dispose();
                 if (p != null)
                 {
                     Interlocked.Decrement(ref watchers);
@@ -177,13 +193,14 @@ namespace TapMirror
         /// The phone away from home: its UDP messages come framed in a TCP connection that the home router
         /// opened for it over SSH (2 bytes of length, then the message; length 0 keeps the line alive).
         /// Each is passed to this PC's own UDP port from a loopback socket, and the answers to that socket
-        /// go back the same way, so the messages are handled exactly as on the local network. Nothing new is
-        /// reachable this way: the UDP port is open to the network anyway, and every command is sealed.
+        /// go back the same way. Only sealed messages of paired phones go through: everything else (pairing,
+        /// mirroring requests, looking for PCs) would look as if it came from this PC, and stays on the UDP port.
         /// </summary>
-        static void Relay(TcpClient c, NetworkStream stream)
+        static void Relay(TcpClient c, NetworkStream stream, Timer limit)
         {
-            Log.Write("relay: phone through " + c.Client.RemoteEndPoint);
             stream.ReadTimeout = 120000; // the phone closes it after a minute of nothing
+            stream.WriteTimeout = 15000;
+            bool paired = false;
             var sendLock = new object();
             using (var udp = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0)))
             {
@@ -216,12 +233,30 @@ namespace TapMirror
                         if (len == 0) continue;
                         var d = new byte[len];
                         if (!ReadFull(stream, d, len)) break;
+                        var who = Remote.Check(d);
+                        if (who == Remote.From.UnknownPhone)
+                        {
+                            // removed in the tray menu: the phone should know
+                            byte[] u = Msg.Build("UNPAIRED", "pc", Config.PcId);
+                            lock (sendLock)
+                            {
+                                stream.Write(new[] { (byte)(u.Length >> 8), (byte)u.Length }, 0, 2);
+                                stream.Write(u, 0, u.Length);
+                            }
+                        }
+                        if (who != Remote.From.Paired) break;
+                        if (!paired)
+                        {
+                            paired = true;
+                            limit.Dispose();
+                            Log.Write("relay: phone through " + c.Client.RemoteEndPoint);
+                        }
                         udp.Send(d, len, pc);
                     }
                 }
                 catch (Exception) { } // gone or silent
             }
-            Log.Write("relay: closed");
+            if (paired) Log.Write("relay: closed");
         }
 
         static bool ReadFull(NetworkStream s, byte[] buf, int len)

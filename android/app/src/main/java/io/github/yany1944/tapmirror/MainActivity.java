@@ -207,6 +207,9 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         resumed = true;
+        remote.routeChanged = () -> {
+            if (resumed) setLink(link);
+        };
         checkUpdate();
         refreshSetup();
         handler.post(poll);
@@ -219,6 +222,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         resumed = false;
+        remote.routeChanged = null;
         control.onHidden();
         handler.removeCallbacks(poll);
         handler.removeCallbacks(recheck);
@@ -286,6 +290,7 @@ public class MainActivity extends Activity {
             setLink(p.pcCtl() ? LINK_NOT_PAIRED : LINK_OLD_PC);
             return;
         }
+        if (!quiet) remote.retryRouter();
         if (linkChecking) return;
         linkChecking = true;
         if (link != LINK_ONLINE && !quiet) setLink(LINK_CHECKING);

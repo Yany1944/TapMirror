@@ -28,7 +28,10 @@ namespace TapMirror
         {
             public Crypto.Keys Keys;
             public long LastSeq;
-            public byte[] LastReply; // sent again if the phone repeats a command (its answer got lost)
+            // The latest answers, sent again if the phone repeats a command because its answer got lost. A repeat
+            // may come another way (local network, then the router) and after other commands, so not only the last.
+            public readonly Dictionary<long, byte[]> Replies = new Dictionary<long, byte[]>();
+            public readonly Queue<long> ReplyOrder = new Queue<long>();
         }
 
         class PendingPair
@@ -271,6 +274,19 @@ namespace TapMirror
             }
         }
 
+        public enum From { Nobody, UnknownPhone, Paired }
+
+        /// <summary>Who a datagram is from, for the relay: only sealed messages of paired phones go through it.</summary>
+        public static From Check(byte[] d)
+        {
+            Msg m = Msg.Parse(d, null);
+            if (m == null || m.Type != "SEC") return From.Nobody;
+            Phone ph = PhoneOf(m["id"]);
+            if (ph == null) return From.UnknownPhone;
+            byte[] data = Crypto.UnB64(m["d"]);
+            return data != null && Crypto.Open(ph.Keys, data) != null ? From.Paired : From.Nobody;
+        }
+
         static void OnSealed(Msg m)
         {
             string id = m["id"];
@@ -289,10 +305,10 @@ namespace TapMirror
             long.TryParse(c["seq"], out seq);
 
             if (c["boot"] != Boot) { Reply(m, ph, seq, "ERR", "err", "boot", "boot", Boot); return; }
-            if (seq == ph.LastSeq && ph.LastReply != null) { Server.SendRaw(m.Via, m.From, ph.LastReply); return; }
+            byte[] again;
+            if (ph.Replies.TryGetValue(seq, out again)) { Server.SendRaw(m.Via, m.From, again); return; }
             if (seq <= ph.LastSeq) { Reply(m, ph, seq, "ERR", "err", "seq", "last", ph.LastSeq.ToString()); return; }
             ph.LastSeq = seq;
-            ph.LastReply = null;
 
             string[] answer;
             try { answer = Run(c, ph); }
@@ -301,7 +317,10 @@ namespace TapMirror
                 Log.Write("remote " + c.Type + ": " + e.Message);
                 answer = new[] { "ERR", "err", "failed", "msg", e.Message };
             }
-            if (answer != null) ph.LastReply = Reply(m, ph, seq, answer[0], Tail(answer));
+            if (answer == null) return;
+            ph.Replies[seq] = Reply(m, ph, seq, answer[0], Tail(answer));
+            ph.ReplyOrder.Enqueue(seq);
+            if (ph.ReplyOrder.Count > 64) ph.Replies.Remove(ph.ReplyOrder.Dequeue());
         }
 
         static string[] Tail(string[] a)

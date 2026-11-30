@@ -93,7 +93,7 @@ TAPMIRROR/1 SEC pc=<pc id> d=<...>                                              
 - ignores a message whose MAC doesn't match;
 - answers `UNPAIRED` (in the clear) if it has no key for `id`;
 - answers `ERR err=boot boot=<current>` to an old `boot`, and `ERR err=seq last=<n>` to a `seq` it has passed. The phone fixes its value and sends again with a new `seq`;
-- runs a command once: a repeat with the same `seq` gets the saved answer again. So the phone can repeat a command whose answer got lost.
+- runs a command once: a repeat with the same `seq` gets the saved answer again (the last 64 are kept). So the phone can repeat a command whose answer got lost.
 
 Every answer carries `re=<seq>` of the command it answers.
 
@@ -142,6 +142,8 @@ The PC screen for control with a picture goes over **TCP** on the same port numb
 
 Away from home the phone reaches the PC through the router it already uses for Wake-on-LAN over SSH. It opens an SSH session to the router and a `direct-tcpip` channel (as `ssh -L` does) to the PC's LAN address, TCP port 27199. Nothing is forwarded on the router.
 
-On that TCP connection the phone first sends the byte `R` (the screen stream starts with its hex token instead), then the usual UDP messages, each with 2 bytes of length (big-endian) in front; length 0 is a keep-alive. The PC passes each message to its own UDP port from a loopback socket and sends the answers back framed the same way, so they are handled exactly as messages from the local network. Every command is sealed as usual, so the tunnel adds no trust.
+On that TCP connection the phone first sends the byte `R` (the screen stream starts with its hex token instead), then the usual UDP messages, each with 2 bytes of length (big-endian) in front; length 0 is a keep-alive. The PC passes each message to its own UDP port from a loopback socket and sends the answers back framed the same way, so they are handled as messages from the local network. Only `SEC` messages of paired phones go through: anything else closes the connection (a phone the PC doesn't know gets `UNPAIRED` first). A connection that sends no such message within 10 seconds is closed, and at most 24 TCP connections are open at once. The screen stream doesn't go through the router.
+
+The phone uses only a router whose key it knows already. After a refused connection it waits before the next login (30 s, doubling to 5 min; 5 min at once after a wrong password or key), unless the user asks to try again. While the router is used it checks every 5 s of use whether the PC answers on this network, and goes back to it. A command keeps its `seq` over both ways, so it runs once. Mouse input older than 0.7 s is dropped, except letting go of a button or key.
 
 The phone keeps the connection for a minute after the last message. If the channel can't be opened, it asks the router to `ping` the PC to tell "off or asleep" from "on, but TapMirror doesn't answer".
