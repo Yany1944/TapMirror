@@ -92,6 +92,7 @@ namespace TapMirror
             UpdateAddressSockets();
             NetworkChange.NetworkAddressChanged += (s, e) => UpdateAddressSockets();
             Log.Write("listening on UDP " + Port);
+            ScreenStream.Listen(); // also for the phone away from home, through the router
         }
 
         static UdpClient Open(IPAddress addr)

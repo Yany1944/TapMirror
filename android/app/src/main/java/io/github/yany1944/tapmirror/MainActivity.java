@@ -352,7 +352,10 @@ public class MainActivity extends Activity {
         int color = R.color.text3;
         String text;
         switch (link) {
-            case LINK_ONLINE: text = getString(R.string.link_online, name); color = R.color.green; break;
+            case LINK_ONLINE:
+                text = getString(remote.viaRouter() ? R.string.link_online_router : R.string.link_online, name);
+                color = R.color.green;
+                break;
             case LINK_CHECKING: text = getString(R.string.link_checking, name); color = R.color.orange; break;
             case LINK_OFFLINE: text = getString(R.string.link_offline, name); color = R.color.red; break;
             case LINK_NOT_PAIRED: text = getString(R.string.link_not_paired, name); break;
@@ -386,13 +389,16 @@ public class MainActivity extends Activity {
                         null, null, false, null);
                 break;
             default:
+                // through the router we know more: off, or on without TapMirror answering
+                String why = remote.routerError();
+                String body = why != null ? why : getString(R.string.conn_offline_body);
                 if (Waker.canWake(p)) {
                     // a PC that doesn't answer is most often asleep or off: waking it is the main action
-                    Ui.connectCard(card, R.drawable.ic_wifi_off, getString(R.string.conn_offline, name), getString(R.string.conn_offline_body),
+                    Ui.connectCard(card, R.drawable.ic_wifi_off, getString(R.string.conn_offline, name), body,
                             getString(R.string.ctl_wake), v -> wake(), true, v -> checkLink());
                     ((android.widget.Button) card.findViewById(R.id.btnConnWake)).setText(R.string.conn_retry);
                 } else {
-                    Ui.connectCard(card, R.drawable.ic_wifi_off, getString(R.string.conn_offline, name), getString(R.string.conn_offline_body),
+                    Ui.connectCard(card, R.drawable.ic_wifi_off, getString(R.string.conn_offline, name), body,
                             getString(R.string.conn_retry), v -> checkLink(), false, null);
                 }
         }

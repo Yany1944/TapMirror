@@ -6,6 +6,18 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-30
+
+**Update both apps**: control from another network needs 0.5.0 on the phone and on the PC. / **Обновите оба приложения**: для управления из другой сети нужна версия 0.5.0 на телефоне и на ПК.
+
+### Added
+
+- Control the PC from anywhere (mobile data, another Wi-Fi) through the home router that is already set up for waking the PC over SSH: the status, shut down, sleep, restart, lock, touchpad and media work as at home. The router opens an SSH tunnel to TapMirror on the PC, so no ports need to be forwarded. The status line says "connected through the router". If the PC doesn't answer, the card says whether it's off or on without TapMirror answering. / Управление ПК откуда угодно (мобильный интернет, чужой Wi-Fi) через домашний роутер, уже настроенный для включения ПК по SSH: статус, выключение, сон, перезагрузка, блокировка, тачпад и медиа работают как дома. Роутер открывает SSH-туннель до TapMirror на ПК, пробрасывать порты не нужно. В строке статуса написано «на связи через роутер». Если ПК не отвечает, карточка подсказывает, выключен он или включён, но TapMirror не отвечает.
+
+### Changed
+
+- The PC app listens on TCP port 27199 from the start (before, only while the screen was shown), so the router can reach it. / Приложение на ПК слушает TCP-порт 27199 сразу после запуска (раньше только во время показа экрана), чтобы роутер мог до него достучаться.
+
 ## [0.4.2] - 2026-11-29
 
 If you installed a test build named 0.4.1 on the phone, uninstall it first and pair again: it was signed with another key, so Android can't update it. From 0.4.0 and older it updates as usual. / Если на телефоне стоит тестовая сборка 0.4.1, сначала удалите её, а потом выполните сопряжение заново: она подписана другим ключом, и Android не может её обновить. С 0.4.0 и старше обновляется как обычно.

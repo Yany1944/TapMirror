@@ -28,7 +28,9 @@ import java.util.concurrent.atomic.AtomicLong;
 /**
  * Remote control of the paired PC: sealed commands over the same UDP port as mirroring
  * (see docs/protocol.md). No connection is kept: each command goes on its own, and the
- * PC answers it. Call {@link #call} off the main thread.
+ * PC answers it. Away from home (or when the PC doesn't answer here) the same messages go through
+ * the home router, if one is set up for waking the PC ({@link RouterLink}).
+ * Call {@link #call} off the main thread.
  */
 final class Remote {
     private static final String TAG = "TapMirror";
@@ -67,6 +69,10 @@ final class Remote {
     /** Set when the PC said it doesn't know this phone (removed in its tray menu). */
     volatile boolean unpaired;
 
+    private final RouterLink router;
+    /** The PC answered through the router last time (not on this network): try that way first. */
+    private volatile boolean viaRouter;
+
     static synchronized Remote get(Context c) {
         if (instance == null) instance = new Remote(c.getApplicationContext());
         return instance;
@@ -78,6 +84,17 @@ final class Remote {
         // monotonic over app restarts too: the PC refuses numbers it has seen
         seq = new AtomicLong(Math.max(System.currentTimeMillis() * 1000, p.sp.getLong("ctl_seq", 0)));
         boot = p.pcBoot();
+        router = new RouterLink(c, p, this::onMessage);
+    }
+
+    /** The PC answers through the home router, not on this network. */
+    boolean viaRouter() {
+        return viaRouter;
+    }
+
+    /** Why the router couldn't reach the PC on the last try, for people; null if it could or wasn't asked. */
+    String routerError() {
+        return router.ready() ? router.error : null;
     }
 
     boolean paired() {
@@ -120,6 +137,7 @@ final class Remote {
         if (wifi == null) throw new IllegalStateException(app.getString(R.string.err_no_wifi));
         if (sock != null && wifi.equals(boundTo)) return sock;
         if (sock != null) sock.close();
+        viaRouter = false; // another network: maybe home, try here first
         sock = Net.openSocket(wifi);
         boundTo = wifi;
         DatagramSocket s = sock;
@@ -241,7 +259,8 @@ final class Remote {
         input.execute(() -> {
             try {
                 byte[] d = sealed(nextSeq(), type, kv);
-                Net.send(socket(), pcAddr(), d);
+                if (viaRouter && router.ready()) router.send(d);
+                else Net.send(socket(), pcAddr(), d);
             } catch (Exception e) {
                 Log.w(TAG, "fire " + type + ": " + e);
             }
@@ -264,8 +283,56 @@ final class Remote {
      * didn't answer (asleep, off, other network). Throws if not paired or no Wi-Fi.
      */
     Net.Msg call(String type, String... kv) throws Exception {
+        if (!router.ready()) return callLocal(type, kv);
+        if (!paired()) throw new IllegalStateException(app.getString(R.string.ctl_not_paired));
+        if (viaRouter) {
+            Net.Msg r = callRouter(type, kv);
+            if (r != null) return r;
+        }
+        if (Net.wifi(app) != null) {
+            Net.Msg r = callLocal(type, kv);
+            if (r != null) {
+                viaRouter = false;
+                return r;
+            }
+        }
+        if (viaRouter) return null; // the router was asked first
+        Net.Msg r = callRouter(type, kv);
+        if (r != null) viaRouter = true;
+        return r;
+    }
+
+    private interface Sender {
+        void send(byte[] d) throws Exception;
+    }
+
+    private Net.Msg callLocal(String type, String... kv) throws Exception {
         DatagramSocket s = socket();
         InetSocketAddress to = pcAddr();
+        // UDP gets lost: three tries, soon one after another
+        return callWith(d -> Net.send(s, to, d), new int[]{500, 800, 800}, type, kv);
+    }
+
+    /** Through the home router. Null, with {@link RouterLink#error} set, if that didn't work. */
+    private Net.Msg callRouter(String type, String... kv) {
+        try {
+            // one try with a long wait: the connection doesn't lose messages, but mobile data is slow
+            Net.Msg r = callWith(router::send, new int[]{6000}, type, kv);
+            if (r == null) {
+                router.close(); // may be half dead: a new one next time
+                router.error = app.getString(R.string.router_no_answer);
+            } else {
+                router.error = null;
+            }
+            return r;
+        } catch (Exception e) {
+            Log.w(TAG, "via router: " + e);
+            router.error = e.getMessage() != null ? e.getMessage() : e.toString();
+            return null;
+        }
+    }
+
+    private Net.Msg callWith(Sender out, int[] waits, String type, String... kv) throws Exception {
         for (int round = 0; round < 3; round++) {
             long n = nextSeq();
             byte[] d = sealed(n, type, kv);
@@ -274,9 +341,9 @@ final class Remote {
             try {
                 Net.Msg r = null;
                 // same number on a repeat: the PC runs it once and sends the saved answer again
-                for (int attempt = 0; attempt < 3 && r == null; attempt++) {
-                    Net.send(s, to, d);
-                    r = q.poll(attempt == 0 ? 500 : 800, TimeUnit.MILLISECONDS);
+                for (int attempt = 0; attempt < waits.length && r == null; attempt++) {
+                    out.send(d);
+                    r = q.poll(waits[attempt], TimeUnit.MILLISECONDS);
                 }
                 if (r == null) return null;
                 if ("ERR".equals(r.type) && fixFrom(r)) continue; // fixed: send again with a new number
@@ -300,7 +367,8 @@ final class Remote {
             String err = null;
             try {
                 r = call(type, kv);
-                if (r == null) err = app.getString(R.string.ctl_no_answer, name());
+                String re = routerError();
+                if (r == null) err = re != null ? re : app.getString(R.string.ctl_no_answer, name());
                 else if ("ERR".equals(r.type)) err = r.get("msg").isEmpty() ? app.getString(R.string.ctl_failed) : r.get("msg");
             } catch (Exception e) {
                 err = e.getMessage() != null ? e.getMessage() : e.toString();

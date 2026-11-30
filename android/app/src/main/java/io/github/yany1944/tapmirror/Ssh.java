@@ -19,7 +19,8 @@ import java.util.Properties;
 /**
  * Runs a command on the home router over SSH, to wake the PC from any network. The router's key
  * is learned on the first connection and checked on every later one, before the password is
- * sent, so a fake router can't collect it. Logic from limon's limcore-wol (NetworkManager).
+ * sent, so a fake router can't collect it. It also carries the remote control to the PC when the
+ * phone is away from home (see {@link RouterLink}). Logic from limon's limcore-wol (NetworkManager).
  */
 final class Ssh {
     private static final int CONNECT_MS = 10_000;
@@ -47,6 +48,18 @@ final class Ssh {
 
     /** Runs {@code command} and returns its output. Throws with a message for people on failure. */
     static String exec(Context ctx, Prefs p, Config c, String command) throws Exception {
+        Session s = null;
+        try {
+            s = open(ctx, p, c);
+            if (command == null) return s.getServerVersion();
+            return run(ctx, s, command);
+        } finally {
+            if (s != null) s.disconnect();
+        }
+    }
+
+    /** A connected session to the router (its key checked first). Throws with a message for people. */
+    static Session open(Context ctx, Prefs p, Config c) throws Exception {
         if (c.host.isEmpty()) throw new Exception(ctx.getString(R.string.ssh_err_no_host));
         if (c.user.isEmpty()) throw new Exception(ctx.getString(R.string.ssh_err_no_user));
         JSch jsch = new JSch();
@@ -64,8 +77,16 @@ final class Ssh {
             conf.put("PreferredAuthentications", c.useKey ? "publickey" : "password,keyboard-interactive");
             s.setConfig(conf);
             s.connect(CONNECT_MS);
-            if (command == null) return s.getServerVersion();
+            return s;
+        } catch (Exception e) {
+            if (s != null) s.disconnect();
+            throw friendly(ctx, e);
+        }
+    }
 
+    /** Runs a command in an open session; its output, or an exception with a message for people. */
+    static String run(Context ctx, Session s, String command) throws Exception {
+        try {
             ChannelExec ch = (ChannelExec) s.openChannel("exec");
             ByteArrayOutputStream out = new ByteArrayOutputStream(), err = new ByteArrayOutputStream();
             ch.setCommand(command);
@@ -87,8 +108,6 @@ final class Ssh {
             throw f; // already a message for people
         } catch (Exception e) {
             throw friendly(ctx, e);
-        } finally {
-            if (s != null) s.disconnect();
         }
     }
 

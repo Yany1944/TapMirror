@@ -141,6 +141,10 @@
 
     <!-- link to the PC -->
     <string name="link_online">%1$s · connected</string>
+    <string name="link_online_router">%1$s · connected through the router</string>
+    <string name="router_pc_off">The router can\'t reach the PC: it\'s off or asleep.</string>
+    <string name="router_pc_no_app">The PC is on, but TapMirror there doesn\'t answer the router. Update TapMirror on the PC to 0.5.0 or newer and make sure it\'s running.</string>
+    <string name="router_no_answer">The router connected to the PC, but TapMirror there didn\'t answer.</string>
     <string name="link_checking">Connecting to %1$s…</string>
     <string name="link_offline">%1$s · not answering</string>
     <string name="link_not_paired">%1$s · not paired</string>
@@ -322,7 +326,7 @@
     <string name="ssh_test_ok">Connected. %1$s\n\nRouter key: %2$s</string>
     <string name="ssh_reset_key">Forget router key</string>
     <string name="ssh_reset_key_q">Only if you reset or replaced the router. Saved key: %1$s</string>
-    <string name="ssh_hint">A router with SSH and ether-wake (OpenWrt, Keenetic, ASUS Merlin…). The password is stored encrypted. Based on limcore-wol by limon.</string>
+    <string name="ssh_hint">A router with SSH and ether-wake (OpenWrt, Keenetic, ASUS Merlin…). Away from home the PC is also controlled through it (shut down, sleep, touchpad, media), with nothing forwarded on the router; the router must allow SSH port forwarding (dropbear does by default). The password is stored encrypted. Based on limcore-wol by limon.</string>
     <string name="ssh_err_no_host">No router address</string>
     <string name="ssh_err_no_user">No login</string>
     <string name="ssh_err_command">The router reported an error: %1$s</string>

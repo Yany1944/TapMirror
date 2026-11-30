@@ -132,6 +132,10 @@
 
     <!-- связь с ПК -->
     <string name="link_online">%1$s · на связи</string>
+    <string name="link_online_router">%1$s · на связи через роутер</string>
+    <string name="router_pc_off">Роутер не видит ПК: он выключен или спит.</string>
+    <string name="router_pc_no_app">ПК включён, но TapMirror на нём не отвечает роутеру. Обновите TapMirror на ПК до 0.5.0 или новее и проверьте, что он запущен.</string>
+    <string name="router_no_answer">Роутер дотянулся до ПК, но TapMirror на нём не ответил.</string>
     <string name="link_checking">Подключение к %1$s…</string>
     <string name="link_offline">%1$s · не отвечает</string>
     <string name="link_not_paired">%1$s · не сопряжён</string>
@@ -313,7 +317,7 @@
     <string name="ssh_test_ok">Подключено. %1$s\n\nКлюч роутера: %2$s</string>
     <string name="ssh_reset_key">Забыть ключ роутера</string>
     <string name="ssh_reset_key_q">Только если вы сбросили или заменили роутер. Сохранённый ключ: %1$s</string>
-    <string name="ssh_hint">Роутер с SSH и ether-wake (OpenWrt, Keenetic, ASUS Merlin…). Пароль хранится зашифрованным. По мотивам limcore-wol от limon.</string>
+    <string name="ssh_hint">Роутер с SSH и ether-wake (OpenWrt, Keenetic, ASUS Merlin…). Вне дома через него же идёт управление ПК (выключение, сон, тачпад, медиа), пробрасывать порты на роутере не нужно; роутер должен разрешать проброс по SSH (dropbear по умолчанию разрешает). Пароль хранится зашифрованным. По мотивам limcore-wol от limon.</string>
     <string name="ssh_err_no_host">Не указан адрес роутера</string>
     <string name="ssh_err_no_user">Не указан логин</string>
     <string name="ssh_err_command">Роутер вернул ошибку: %1$s</string>

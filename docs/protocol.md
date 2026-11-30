@@ -137,3 +137,11 @@ Anything else gets `ERR err=unknown`. Mouse input is not answered, to keep it fa
 ### Screen stream
 
 The PC screen for control with a picture goes over **TCP** on the same port number (27199), because frames are too big for single datagrams. The phone connects and sends the token from `SCREEN` and a newline. The PC then sends frames: a 4-byte big-endian length and a sealed payload (same keys as `SEC`): the cursor position as two 2-byte big-endian numbers (0–10000 across the screen, 65535 when hidden), then a JPEG of the chosen monitor with the cursor drawn on it. After each frame it waits for one byte from the phone, sent when the frame is on screen (from 60 frames a second: when it has arrived), so a slow network lowers the frame rate instead of adding delay. A wrong or old token closes the connection; ten seconds without the byte ends the stream. The PC paces frames to `f` and sends none while the picture doesn't change (one every 3 s as a sign of life). It captures with DXGI Desktop Duplication, or with GDI where that can't work (rotated screen, remote session), which is slower. Nothing is captured while no phone watches.
+
+## Through the home router (0.5+)
+
+Away from home the phone reaches the PC through the router it already uses for Wake-on-LAN over SSH. It opens an SSH session to the router and a `direct-tcpip` channel (as `ssh -L` does) to the PC's LAN address, TCP port 27199. Nothing is forwarded on the router.
+
+On that TCP connection the phone first sends the byte `R` (the screen stream starts with its hex token instead), then the usual UDP messages, each with 2 bytes of length (big-endian) in front; length 0 is a keep-alive. The PC passes each message to its own UDP port from a loopback socket and sends the answers back framed the same way, so they are handled exactly as messages from the local network. Every command is sealed as usual, so the tunnel adds no trust.
+
+The phone keeps the connection for a minute after the last message. If the channel can't be opened, it asks the router to `ping` the PC to tell "off or asleep" from "on, but TapMirror doesn't answer".
