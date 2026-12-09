@@ -21,6 +21,71 @@ final class Ui {
         return Math.round(v * c.getResources().getDisplayMetrics().density);
     }
 
+    /** The theme's pressed highlight for a list row. */
+    static int pressable(Context c) {
+        android.util.TypedValue tv = new android.util.TypedValue();
+        c.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tv, true);
+        return tv.resourceId;
+    }
+
+    /**
+     * A list row like iOS settings: the label, the value in grey on the right and a chevron when a tap
+     * opens something. Returns the value's view.
+     */
+    static TextView valueRow(LinearLayout list, String label, String value, boolean chevron, View.OnClickListener tap) {
+        Context c = list.getContext();
+        LinearLayout r = new LinearLayout(c);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setMinimumHeight(dp(c, 52));
+        r.setPadding(dp(c, 16), dp(c, 6), dp(c, 16), dp(c, 6));
+        if (tap != null) {
+            r.setBackgroundResource(pressable(c));
+            r.setOnClickListener(tap);
+        }
+        TextView l = new TextView(c);
+        l.setText(label);
+        l.setTextSize(17);
+        l.setLetterSpacing(-0.01f);
+        l.setTextColor(c.getColor(R.color.text));
+        r.addView(l, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView v = new TextView(c);
+        v.setText(value);
+        v.setTextSize(17);
+        v.setLetterSpacing(-0.01f);
+        v.setTextColor(c.getColor(R.color.text2));
+        v.setGravity(Gravity.END);
+        v.setSingleLine(true);
+        v.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+        LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        vp.setMarginStart(dp(c, 12));
+        r.addView(v, vp);
+        if (chevron) {
+            ImageView ch = new ImageView(c);
+            ch.setImageResource(R.drawable.ic_chevron_right);
+            ch.setImageTintList(ColorStateList.valueOf(c.getColor(R.color.text3)));
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(c, 8), dp(c, 14));
+            cp.setMarginStart(dp(c, 10));
+            r.addView(ch, cp);
+        }
+        list.addView(r);
+        return v;
+    }
+
+    /** A whole row that does something: blue text, like "Action" rows in the iOS kit. */
+    static TextView actionRow(Context c, String text) {
+        TextView t = new TextView(c);
+        t.setText(text);
+        t.setTextSize(17);
+        t.setLetterSpacing(-0.01f);
+        t.setTextColor(c.getColor(R.color.accent));
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setMinHeight(dp(c, 52));
+        t.setPadding(dp(c, 16), 0, dp(c, 16), 0);
+        t.setBackgroundResource(pressable(c));
+        return t;
+    }
+
     /** A square-ish tile: icon in a tinted circle, label under it. */
     static View tile(Context c, int icon, String label, boolean danger, View.OnClickListener click) {
         LinearLayout t = new LinearLayout(c);

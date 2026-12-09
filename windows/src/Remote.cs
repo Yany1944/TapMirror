@@ -545,6 +545,7 @@ namespace TapMirror
 
         static void Shutdown(string args)
         {
+            Tools.MarkEnding(); // the mirror's clean-up must not start adb now
             Process.Start(new ProcessStartInfo("shutdown.exe", args) { UseShellExecute = false, CreateNoWindow = true });
         }
 

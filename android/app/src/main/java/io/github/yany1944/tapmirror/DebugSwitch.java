@@ -146,7 +146,7 @@ final class DebugSwitch {
 
     static boolean su(String cmd) throws Exception {
         Process p = new ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start();
-        p.getInputStream().readAllBytes();
+        readAll(p.getInputStream());
         if (!p.waitFor(15, TimeUnit.SECONDS)) {
             p.destroy();
             return false;
@@ -154,9 +154,17 @@ final class DebugSwitch {
         return p.exitValue() == 0;
     }
 
+    /** InputStream.readAllBytes exists only from Android 13. */
+    private static byte[] readAll(java.io.InputStream in) throws java.io.IOException {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[4096];
+        for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+        return out.toByteArray();
+    }
+
     static String suOutput(String cmd) throws Exception {
         Process p = new ProcessBuilder("su", "-c", cmd).start();
-        String out = new String(p.getInputStream().readAllBytes());
+        String out = new String(readAll(p.getInputStream()));
         p.waitFor(15, TimeUnit.SECONDS);
         return out;
     }

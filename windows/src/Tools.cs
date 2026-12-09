@@ -55,9 +55,42 @@ namespace TapMirror
             return "adb.exe"; // from PATH, if any
         }
 
+        [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
+        [DllImport("kernel32.dll")] static extern bool SetHandleInformation(IntPtr h, uint mask, uint flags);
+
+        static long endingSince; // ticks; 0 = no shutdown seen
+
+        /// <summary>Windows is shutting down or signing out (or TapMirror itself started that).</summary>
+        public static void MarkEnding() { Interlocked.Exchange(ref endingSince, DateTime.UtcNow.Ticks); }
+
+        /// <summary>
+        /// True while Windows shuts down. A program started then can't load its DLLs and Windows shows
+        /// "adb.exe - Application Error 0xc0000142". Kept for 2 minutes after the signal, in case the
+        /// shutdown is cancelled.
+        /// </summary>
+        public static bool Ending
+        {
+            get
+            {
+                if (GetSystemMetrics(0x2000 /* SM_SHUTTINGDOWN */) != 0) return true;
+                long t = Interlocked.Read(ref endingSince);
+                return t != 0 && DateTime.UtcNow.Ticks - t < TimeSpan.FromMinutes(2).Ticks;
+            }
+        }
+
+        /// <summary>
+        /// Child processes inherit sockets: without this the adb server that scrcpy starts keeps the
+        /// port open after TapMirror exits, and a closed connection stays open for the phone.
+        /// </summary>
+        public static void NoInherit(System.Net.Sockets.Socket s)
+        {
+            SetHandleInformation(s.Handle, 1 /* HANDLE_FLAG_INHERIT */, 0);
+        }
+
         /// <summary>Runs a console program without a window and returns stdout + stderr.</summary>
         public static string Run(string exe, string args, int timeoutMs)
         {
+            if (Ending) return "error: Windows is shutting down";
             var psi = new ProcessStartInfo(exe, args)
             {
                 UseShellExecute = false,
@@ -169,7 +202,7 @@ namespace TapMirror
         /// </summary>
         public static void StopAdbServerIfOurs(bool wasRunning)
         {
-            if (wasRunning) return;
+            if (wasRunning || Ending) return;
             Thread.Sleep(4000);
             string devices = Adb("devices", 5000);
             if (devices.Split('\n').Count(l => l.Contains("\t")) == 0) Adb("kill-server", 5000);

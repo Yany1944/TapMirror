@@ -187,10 +187,7 @@ public class MainActivity extends Activity {
             boolean ime = insets.isVisible(android.view.WindowInsets.Type.ime());
             View bar = findViewById(R.id.tabBar);
             int want = ime ? View.GONE : View.VISIBLE;
-            if (bar.getVisibility() != want) {
-                bar.setVisibility(want);
-                findViewById(R.id.tabSep).setVisibility(want);
-            }
+            if (bar.getVisibility() != want) bar.setVisibility(want);
             control.onImeChanged(ime);
             return v.onApplyWindowInsets(insets);
         });
@@ -243,9 +240,11 @@ public class MainActivity extends Activity {
             boolean on = i == t;
             findViewById(PAGE_IDS[i]).setVisibility(on ? View.VISIBLE : View.GONE);
             ViewGroup tabView = findViewById(TAB_IDS[i]);
-            int color = getColor(on ? R.color.accent : R.color.text3);
+            // iOS 27: the chosen tab sits in a grey capsule, blue; the others are black
+            int color = getColor(on ? R.color.accent : R.color.text);
             ((ImageView) tabView.getChildAt(0)).setImageTintList(ColorStateList.valueOf(color));
             ((TextView) tabView.getChildAt(1)).setTextColor(color);
+            tabView.setBackgroundResource(on ? R.drawable.tab_sel : 0);
             tabView.setSelected(on);
         }
         if (t == TAB_MEDIA && resumed) media.show();
@@ -350,6 +349,39 @@ public class MainActivity extends Activity {
         control.render();
         media.render();
         refreshPairCard();
+        renderPc();
+    }
+
+    /** Settings → Your PC: its name, address and whether it answers. */
+    private void renderPc() {
+        TextView name = findViewById(R.id.tvPc), sub = findViewById(R.id.tvPcSub);
+        ImageView dot = findViewById(R.id.ivPcDot);
+        if (p.pcId() == null) {
+            name.setText(R.string.find_none);
+            sub.setText(R.string.pc_none_sub);
+            dot.setVisibility(View.GONE);
+            Button find = findViewById(R.id.btnFind);
+            if (find.isEnabled()) find.setText(R.string.search);
+            return;
+        }
+        int state, color;
+        switch (link) {
+            case LINK_ONLINE:
+                state = remote.viaRouter() ? R.string.pc_state_router : R.string.pc_state_online;
+                color = R.color.green;
+                break;
+            case LINK_CHECKING: state = R.string.pc_state_checking; color = R.color.orange; break;
+            case LINK_NOT_PAIRED: state = R.string.pc_state_unpaired; color = R.color.text3; break;
+            case LINK_OLD_PC: state = R.string.pc_state_old; color = R.color.text3; break;
+            default: state = R.string.pc_state_offline; color = R.color.red;
+        }
+        name.setText(remote.name());
+        String ip = p.pcIp();
+        sub.setText(ip != null ? ip + "  ·  " + getString(state) : getString(state));
+        dot.setVisibility(View.VISIBLE);
+        dot.setImageTintList(ColorStateList.valueOf(getColor(color)));
+        Button find = findViewById(R.id.btnFind);
+        if (find.isEnabled()) find.setText(R.string.search_other); // not while it searches
     }
 
     void renderStatusLine(TextView tv, ImageView dot) {
@@ -486,12 +518,15 @@ public class MainActivity extends Activity {
         TextView tv = findViewById(R.id.tvPair);
         boolean paired = remote.paired();
         String name = remote.name();
+        // like an iOS row: plain text, a green checkmark when done
         if (p.pcId() == null) {
-            tv.setText(getString(R.string.todo) + "  " + getString(R.string.find_none));
-            tv.setTextColor(getColor(R.color.todo));
+            tv.setText(R.string.find_none);
+            tv.setTextColor(getColor(R.color.text2));
         } else {
-            mark(R.id.tvPair, paired, paired ? getString(R.string.pair_status_ok, name) : getString(R.string.pair_status_no, name));
+            tv.setText(paired ? getString(R.string.pair_status_ok, name) : getString(R.string.pair_status_no, name));
+            tv.setTextColor(getColor(R.color.text));
         }
+        findViewById(R.id.ivPairOk).setVisibility(paired ? View.VISIBLE : View.GONE);
         ((Button) findViewById(R.id.btnPair)).setText(paired ? R.string.pair_again : R.string.pair);
         findViewById(R.id.btnPair).setEnabled(p.pcId() != null);
         findViewById(R.id.btnUnpair).setVisibility(paired ? View.VISIBLE : View.GONE);
@@ -539,8 +574,7 @@ public class MainActivity extends Activity {
     }
 
     private void refreshSetup() {
-        String pc = p.pcName();
-        mark(R.id.tvPc, pc != null, pc != null ? getString(R.string.find_result, pc) : getString(R.string.find_none));
+        renderPc();
 
         int root = p.sp.getInt("root", -1);
         mark(R.id.tvRoot, root == 1, getString(root == 1 ? R.string.access_root_ok
@@ -683,8 +717,9 @@ public class MainActivity extends Activity {
 
     /** Searches the network; {@code knownIp} is asked first, directly (works through VPNs). */
     private void findPcs(String knownIp) {
-        TextView tv = findViewById(R.id.tvPc);
-        tv.setText(R.string.find_searching);
+        Button btn = findViewById(R.id.btnFind);
+        btn.setText(R.string.find_searching);
+        btn.setEnabled(false);
         new Thread(() -> {
             List<Net.Pc> pcs = null;
             String error = null;
@@ -705,9 +740,10 @@ public class MainActivity extends Activity {
     }
 
     private void showPcs(List<Net.Pc> pcs, String error) {
-        RadioGroup group = findViewById(R.id.pcGroup);
-        group.setOnCheckedChangeListener(null);
+        findViewById(R.id.btnFind).setEnabled(true);
+        LinearLayout group = findViewById(R.id.pcGroup);
         group.removeAllViews();
+        group.setVisibility(View.GONE);
         if (error != null) Toast.makeText(this, error, Toast.LENGTH_LONG).show();
         if (pcs == null || pcs.isEmpty()) {
             if (error == null) Toast.makeText(this, R.string.err_no_pc, Toast.LENGTH_LONG).show();
@@ -719,25 +755,56 @@ public class MainActivity extends Activity {
         if (ours != null) chosen = ours;
         p.setPc(chosen);
         remote.setBoot(chosen.boot);
-        for (int i = 0; i < pcs.size(); i++) {
-            Net.Pc pc = pcs.get(i);
-            RadioButton rb = new RadioButton(this);
-            rb.setId(View.generateViewId());
-            rb.setText(pc.name + "  (" + pc.addr.getAddress().getHostAddress() + ")");
-            rb.setTextColor(getColor(R.color.text));
-            rb.setTag(pc);
-            group.addView(rb, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 44)));
-            if (pc == chosen) rb.setChecked(true);
+        // one PC: it is simply chosen; several: a list with a checkmark, like iOS
+        if (pcs.size() > 1) {
+            for (Net.Pc pc : pcs) group.addView(pcRow(pc, pc == chosen));
+            group.setVisibility(View.VISIBLE);
         }
-        group.setOnCheckedChangeListener((g, checkedId) -> {
-            Net.Pc pc = (Net.Pc) g.findViewById(checkedId).getTag();
+        refreshSetup();
+        checkLink();
+    }
+
+    private View pcRow(Net.Pc pc, boolean chosen) {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        r.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        r.setMinimumHeight(Ui.dp(this, 52));
+        r.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), 0);
+        r.setBackgroundResource(Ui.pressable(this));
+        TextView t = new TextView(this);
+        t.setText(pc.name);
+        t.setTextSize(17);
+        t.setLetterSpacing(-0.01f);
+        t.setTextColor(getColor(R.color.text));
+        t.setSingleLine(true);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView ip = new TextView(this);
+        ip.setText(pc.addr.getAddress().getHostAddress());
+        ip.setTextSize(17);
+        ip.setTextColor(getColor(R.color.text2));
+        LinearLayout.LayoutParams ipl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ipl.setMarginStart(Ui.dp(this, 12));
+        r.addView(ip, ipl);
+        ImageView check = new ImageView(this);
+        check.setImageResource(R.drawable.ic_check);
+        check.setImageTintList(ColorStateList.valueOf(getColor(R.color.accent)));
+        check.setVisibility(chosen ? View.VISIBLE : View.INVISIBLE);
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22));
+        cl.setMarginStart(Ui.dp(this, 16));
+        r.addView(check, cl);
+        r.setOnClickListener(v -> {
             p.setPc(pc);
             remote.setBoot(pc.boot);
+            LinearLayout group = findViewById(R.id.pcGroup);
+            for (int i = 0; i < group.getChildCount(); i++) {
+                ViewGroup row = (ViewGroup) group.getChildAt(i);
+                row.getChildAt(2).setVisibility(row == v ? View.VISIBLE : View.INVISIBLE);
+            }
             refreshSetup();
             checkLink();
         });
-        refreshSetup();
-        checkLink();
+        return r;
     }
 
     private void checkRoot() {

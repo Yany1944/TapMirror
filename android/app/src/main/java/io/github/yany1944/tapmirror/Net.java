@@ -53,9 +53,26 @@ final class Net {
             StringBuilder sb = new StringBuilder(MAGIC).append(' ').append(type);
             for (int i = 0; i + 1 < pairs.length; i += 2) {
                 sb.append(' ').append(pairs[i]).append('=')
-                        .append(URLEncoder.encode(pairs[i + 1], StandardCharsets.UTF_8));
+                        .append(encode(pairs[i + 1]));
             }
             return sb.toString().getBytes(StandardCharsets.UTF_8);
+        }
+
+        // The Charset overloads exist only from Android 13; these work on 11 and 12 too.
+        private static String encode(String v) {
+            try {
+                return URLEncoder.encode(v, "UTF-8");
+            } catch (java.io.UnsupportedEncodingException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+
+        private static String decode(String v) {
+            try {
+                return URLDecoder.decode(v, "UTF-8");
+            } catch (java.io.UnsupportedEncodingException e) {
+                throw new IllegalStateException(e);
+            }
         }
 
         static Msg parse(DatagramPacket p) {
@@ -73,7 +90,7 @@ final class Net {
                 int eq = parts[i].indexOf('=');
                 if (eq <= 0) continue;
                 try {
-                    kv.put(parts[i].substring(0, eq), URLDecoder.decode(parts[i].substring(eq + 1), StandardCharsets.UTF_8));
+                    kv.put(parts[i].substring(0, eq), decode(parts[i].substring(eq + 1)));
                 } catch (IllegalArgumentException ignored) {
                 }
             }

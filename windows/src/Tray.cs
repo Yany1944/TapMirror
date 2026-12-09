@@ -46,6 +46,8 @@ namespace TapMirror
                 ui = new WindowsFormsSynchronizationContext();
                 SynchronizationContext.SetSynchronizationContext(ui);
                 Config.Load();
+                // a mirror closed by the shutdown must not start adb for its clean-up
+                Microsoft.Win32.SystemEvents.SessionEnding += (s, e) => Tools.MarkEnding();
 
                 icon = new NotifyIcon
                 {

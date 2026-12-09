@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- iOS 27 switch: a 64 x 28 capsule, green when on -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true">
+        <shape android:shape="rectangle">
+            <corners android:radius="100dp" />
+            <size android:width="64dp" android:height="28dp" />
+            <solid android:color="@color/green" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="100dp" />
+            <size android:width="64dp" android:height="28dp" />
+            <solid android:color="@color/toggle_off" />
+        </shape>
+    </item>
+</selector>

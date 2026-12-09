@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- prominent capsule button -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#33FFFFFF">
     <item>
         <selector>
             <item android:state_enabled="false">
-                <shape android:shape="rectangle"><corners android:radius="14dp" /><solid android:color="@color/fill" /></shape>
+                <shape android:shape="rectangle"><corners android:radius="100dp" /><solid android:color="@color/fill_pressed" /></shape>
             </item>
             <item>
-                <shape android:shape="rectangle"><corners android:radius="14dp" /><solid android:color="@color/accent" /></shape>
+                <shape android:shape="rectangle"><corners android:radius="100dp" /><solid android:color="@color/accent" /></shape>
             </item>
         </selector>
     </item>

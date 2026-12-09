@@ -86,7 +86,7 @@ final class Waker {
             return r.local ? c.getString(R.string.wake_router_failed_local, r.routerError)
                     : c.getString(R.string.wake_router_failed, r.routerError);
         }
-        return r.local ? c.getString(R.string.wake_sent, pcName) : c.getString(R.string.wake_failed);
+        return r.local ? c.getString(R.string.wake_sent) : c.getString(R.string.wake_failed);
     }
 
     /** The router's command with the MAC added, unless it ends with it already (limon's rule). */

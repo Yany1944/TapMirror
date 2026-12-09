@@ -5,37 +5,96 @@
 
         <TextView style="@style/Title" android:layout_marginBottom="8dp" android:text="@string/tab_settings" />
 
-        <!-- the PC: found by searching, then paired for control -->
-        <TextView style="@style/Section" android:layout_marginTop="8dp" android:text="@string/pc_section" />
-        <LinearLayout style="@style/Card">
-            <TextView style="@style/StepTitle" android:text="@string/step_find" />
-            <TextView android:id="@+id/tvPc" style="@style/Status" />
-            <TextView style="@style/Body" android:text="@string/step_find_body" />
-            <RadioGroup
+        <!-- the PC: remembered by its id, found again by itself; searching only picks another one -->
+        <TextView style="@style/Section" android:layout_marginTop="8dp" android:text="@string/step_find" />
+        <LinearLayout android:id="@+id/pcList" style="@style/List">
+            <LinearLayout
+                style="@style/Row"
+                android:minHeight="68dp"
+                android:paddingEnd="16dp">
+                <FrameLayout
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="@drawable/icon_tile_blue">
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="center"
+                        android:src="@drawable/ic_computer"
+                        android:tint="@android:color/white"
+                        android:importantForAccessibility="no" />
+                </FrameLayout>
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView
+                        android:id="@+id/tvPc"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:letterSpacing="-0.01"
+                        android:textColor="@color/text"
+                        android:textSize="17sp" />
+                    <TextView
+                        android:id="@+id/tvPcSub"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textColor="@color/text2"
+                        android:textSize="15sp" />
+                </LinearLayout>
+                <ImageView
+                    android:id="@+id/ivPcDot"
+                    android:layout_width="8dp"
+                    android:layout_height="8dp"
+                    android:layout_marginStart="12dp"
+                    android:src="@drawable/dot"
+                    android:importantForAccessibility="no" />
+            </LinearLayout>
+            <!-- what the last search found, when it found more than one PC; a tap chooses -->
+            <LinearLayout
                 android:id="@+id/pcGroup"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content" />
-            <LinearLayout
-                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal">
-                <Button android:id="@+id/btnFind" style="@style/Action" android:text="@string/search" />
-                <Button android:id="@+id/btnAddress" style="@style/Action" android:text="@string/enter_address" />
-            </LinearLayout>
+                android:divider="@drawable/sep_inset"
+                android:orientation="vertical"
+                android:showDividers="middle"
+                android:visibility="gone" />
+            <Button android:id="@+id/btnFind" style="@style/ListAction" android:text="@string/search" />
+            <Button android:id="@+id/btnAddress" style="@style/ListAction" android:text="@string/enter_address" />
         </LinearLayout>
+        <TextView
+            style="@style/Hint"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:text="@string/pc_hint" />
 
-        <LinearLayout style="@style/Card">
-            <TextView style="@style/StepTitle" android:text="@string/pair_title" />
-            <TextView android:id="@+id/tvPair" style="@style/Status" />
-            <TextView style="@style/Body" android:text="@string/pair_body" />
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal">
-                <Button android:id="@+id/btnPair" style="@style/Action" android:text="@string/pair" />
-                <Button android:id="@+id/btnUnpair" style="@style/Action" android:text="@string/unpair" android:textColor="@color/red" />
+        <TextView style="@style/Section" android:text="@string/pair_title" />
+        <LinearLayout style="@style/List">
+            <LinearLayout style="@style/Row" android:paddingEnd="16dp">
+                <TextView android:id="@+id/tvPair" style="@style/RowLabel" />
+                <ImageView
+                    android:id="@+id/ivPairOk"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_marginStart="12dp"
+                    android:src="@drawable/ic_check"
+                    android:tint="@color/green"
+                    android:importantForAccessibility="no" />
             </LinearLayout>
+            <Button android:id="@+id/btnPair" style="@style/ListAction" android:text="@string/pair" />
+            <Button android:id="@+id/btnUnpair" style="@style/ListAction" android:text="@string/unpair" android:textColor="@color/red" />
         </LinearLayout>
+        <TextView
+            style="@style/Hint"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:text="@string/pair_body" />
 
         <TextView style="@style/Section" android:text="@string/ctl_settings" />
         <LinearLayout style="@style/List">

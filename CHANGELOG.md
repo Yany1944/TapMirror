@@ -6,6 +6,19 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-09
+
+### Changed
+
+- The phone app has the look of iOS 27, following Apple's iOS 27 design kit: inset lists with rounded corners, large titles, a floating tab bar, wider switches, pop-up menus with up-down arrows and capsule buttons. Light and dark. / Приложение на телефоне выглядит как iOS 27, по набору дизайна Apple для iOS 27: списки со скруглёнными углами, крупные заголовки, плавающая панель вкладок, широкие переключатели, выпадающие меню со стрелками вверх-вниз и кнопки-капсулы. Светлая и тёмная тема.
+- Settings → Your PC shows the PC as one row: name, address and whether it answers. Searching is now "Choose another PC": the phone already finds its PC by itself after the network or the address changes. When a search finds several PCs, they are listed with a checkmark on the chosen one. / Настройки → Ваш ПК показывают ПК одной строкой: имя, адрес и отвечает ли он. Поиск теперь называется «Выбрать другой ПК»: телефон и так сам находит свой ПК после смены сети или адреса. Если поиск нашёл несколько ПК, они показаны списком с галочкой у выбранного.
+
+### Fixed
+
+- On Android 11 and 12 the app called Java methods that exist only from Android 13: sending any message to the PC and checking root could crash it. / На Android 11 и 12 приложение вызывало методы Java, которые есть только с Android 13: любое сообщение на ПК и проверка root могли привести к вылету.
+- Windows showed "adb.exe - Application Error 0xc0000142" when it shut down while the phone was mirrored: TapMirror started adb to clean up after the mirror while Windows was closing. It no longer starts adb then. / Windows показывала «adb.exe - Ошибка приложения 0xc0000142» при выключении во время трансляции: TapMirror запускал adb для уборки после трансляции, когда Windows уже закрывалась. Теперь в это время adb не запускается.
+- The adb server that the mirror starts could keep TapMirror's TCP port 27199 after TapMirror closed, and a closed screen connection could stay open for the phone. / Сервер adb, который запускается для трансляции, мог удерживать TCP-порт 27199 после закрытия TapMirror, а закрытое соединение экрана могло оставаться открытым для телефона.
+
 ## [0.5.0] - 2026-11-30
 
 **Update both apps**: control from another network needs 0.5.0 on the phone and on the PC. / **Обновите оба приложения**: для управления из другой сети нужна версия 0.5.0 на телефоне и на ПК.
@@ -172,7 +185,8 @@ First public version. Tested on one phone and one PC (see "Tested on" in the REA
 
 </details>
 
-[Unreleased]: https://github.com/Yany1944/TapMirror/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/Yany1944/TapMirror/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/Yany1944/TapMirror/compare/v0.5.0...v0.6.0
 [0.1.2]: https://github.com/Yany1944/TapMirror/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/Yany1944/TapMirror/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/Yany1944/TapMirror/releases/tag/v0.1.0

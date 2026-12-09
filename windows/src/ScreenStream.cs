@@ -65,6 +65,7 @@ namespace TapMirror
                 {
                     listener = new TcpListener(IPAddress.Any, Server.Port);
                     listener.Start();
+                    Tools.NoInherit(listener.Server);
                     new Thread(Accept) { IsBackground = true, Name = "tcp accept" }.Start();
                     Log.Write("listening on TCP " + Server.Port);
                     return null;
@@ -121,6 +122,7 @@ namespace TapMirror
                 TcpClient c;
                 try { c = listener.AcceptTcpClient(); }
                 catch (Exception) { return; }
+                try { Tools.NoInherit(c.Client); } catch (Exception) { }
                 // anyone on the network can connect; they must not use up the PC's threads
                 if (Interlocked.Increment(ref connections) > MaxConnections)
                 {

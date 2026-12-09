@@ -52,11 +52,20 @@
 
     <string name="step_find">Ваш ПК</string>
     <string name="step_find_body">Телефон и ПК должны быть в одной сети. Все вкладки работают с выбранным ПК.</string>
-    <string name="find_none">ПК пока не найден</string>
+    <string name="find_none">ПК ещё не выбран</string>
     <string name="find_searching">Поиск…</string>
     <string name="find_result">Найден: %1$s</string>
-    <string name="search">Искать</string>
-    <string name="enter_address">Ввести адрес</string>
+    <string name="search">Искать в этой сети</string>
+    <string name="enter_address">Ввести адрес вручную</string>
+    <string name="pc_none_sub">Найдите его в той же сети Wi-Fi, что и ПК</string>
+    <string name="search_other">Выбрать другой ПК</string>
+    <string name="pc_state_online">на связи</string>
+    <string name="pc_state_router">на связи через роутер</string>
+    <string name="pc_state_checking">проверка…</string>
+    <string name="pc_state_offline">не отвечает</string>
+    <string name="pc_state_unpaired">нет сопряжения</string>
+    <string name="pc_state_old">старый TapMirror</string>
+    <string name="pc_hint">Телефон запоминает ПК по его ID, а не по адресу. Если сменилась сеть или адрес, телефон сам найдёт ПК заново, искать снова не нужно. Поиск нужен, только чтобы выбрать другой ПК. Адрес вводите, если поиск ничего не находит, например из-за VPN или в гостевой сети.</string>
     <string name="address_title">Адрес ПК</string>
     <string name="address_body">Адрес есть в меню TapMirror в трее («This PC»). Пригодится, если поиск не находит ПК, например из-за VPN.</string>
 

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- chevron.up.chevron.down of a pop-up button -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="10dp" android:height="16dp" android:viewportWidth="10" android:viewportHeight="16">
+    <path android:strokeColor="@color/text2" android:strokeWidth="1.6" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:fillColor="#00000000" android:pathData="M1.5,6 L5,2.5 L8.5,6 M1.5,10 L5,13.5 L8.5,10" />
+</vector>

@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<inset xmlns:android="http://schemas.android.com/apk/res/android" android:insetLeft="16dp">
+<!-- the hairline between rows, inset like the row's content -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:insetLeft="16dp" android:insetRight="16dp">
     <shape android:shape="rectangle"><size android:height="1px" /><solid android:color="@color/sep" /></shape>
 </inset>

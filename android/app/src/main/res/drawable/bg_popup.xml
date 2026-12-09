@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- a pop-up button inside a row: the value, then the up-down chevrons -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/ic_updown" android:gravity="end|center_vertical"
+        android:end="16dp" android:width="10dp" android:height="16dp" />
+</layer-list>

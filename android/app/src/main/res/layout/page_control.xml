@@ -12,6 +12,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:baselineAligned="false"
             android:gravity="bottom"
             android:orientation="horizontal">
             <TextView style="@style/Title" android:text="@string/tab_control" />
@@ -72,9 +73,9 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="12dp"
-                android:background="@drawable/bg_input"
+                android:background="@drawable/seg_track"
                 android:orientation="horizontal"
-                android:padding="3dp">
+                android:padding="2dp">
                 <TextView
                     android:id="@+id/segPad"
                     android:layout_width="0dp"

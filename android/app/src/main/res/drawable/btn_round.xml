@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- a round glass button, like the toolbar buttons of iOS 27 -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="@color/ripple">
     <item>
-        <shape android:shape="oval"><solid android:color="@color/fill" /></shape>
+        <shape android:shape="oval">
+            <solid android:color="@color/glass" />
+            <stroke android:width="0.5dp" android:color="@color/glass_rim" />
+        </shape>
     </item>
 </ripple>

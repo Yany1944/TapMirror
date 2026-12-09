@@ -59,11 +59,20 @@
 
     <string name="step_find">Your PC</string>
     <string name="step_find_body">Phone and PC must be on the same Wi-Fi. All tabs use the PC chosen here.</string>
-    <string name="find_none">No PC found yet</string>
+    <string name="find_none">No PC chosen yet</string>
     <string name="find_searching">Searching…</string>
     <string name="find_result">Found: %1$s</string>
-    <string name="search">Search</string>
-    <string name="enter_address">Enter address</string>
+    <string name="search">Search on this Wi-Fi</string>
+    <string name="enter_address">Enter address manually</string>
+    <string name="pc_none_sub">Search on the Wi-Fi the PC uses</string>
+    <string name="search_other">Choose another PC</string>
+    <string name="pc_state_online">online</string>
+    <string name="pc_state_router">online through the router</string>
+    <string name="pc_state_checking">checking…</string>
+    <string name="pc_state_offline">not answering</string>
+    <string name="pc_state_unpaired">not paired</string>
+    <string name="pc_state_old">old TapMirror</string>
+    <string name="pc_hint">The phone remembers this PC by its ID, not by its address. When the network or the address changes, the phone finds the PC again by itself, so there is no need to search again. Search only to choose another PC. Enter the address if search finds nothing, for example behind a VPN or on guest Wi-Fi.</string>
     <string name="address_title">PC address</string>
     <string name="address_body">The TapMirror tray menu shows it (\"This PC\"). Useful when search can\'t find the PC, for example behind a VPN.</string>
 

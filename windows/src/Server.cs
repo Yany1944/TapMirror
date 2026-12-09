@@ -83,8 +83,6 @@ namespace TapMirror
 
         public static event Action Changed;
 
-        [DllImport("kernel32.dll")] static extern bool SetHandleInformation(IntPtr h, uint mask, uint flags);
-
         public static void Start(SynchronizationContext uiContext)
         {
             ui = uiContext;
@@ -100,9 +98,7 @@ namespace TapMirror
             var sock = new UdpClient(new IPEndPoint(addr, Port));
             // room for a burst of mouse moves while the remote thread is busy
             sock.Client.ReceiveBufferSize = 256 * 1024;
-            // Child processes inherit handles: without this the adb server that scrcpy starts
-            // keeps the port open after TapMirror exits.
-            SetHandleInformation(sock.Client.Handle, 1 /* HANDLE_FLAG_INHERIT */, 0);
+            Tools.NoInherit(sock.Client);
             new Thread(() => Listen(sock)) { IsBackground = true, Name = "udp " + addr }.Start();
             return sock;
         }

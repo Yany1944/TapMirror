@@ -54,7 +54,8 @@ final class WakeSettings {
         routerList.removeAllViews();
         Switch sw = new Switch(a);
         sw.setText(R.string.ssh_on);
-        sw.setTextSize(16);
+        sw.setTextSize(17);
+        sw.setLetterSpacing(-0.01f);
         sw.setTextColor(a.getColor(R.color.text));
         sw.setMinHeight(Ui.dp(a, 52));
         sw.setPadding(Ui.dp(a, 16), 0, Ui.dp(a, 16), 0);
@@ -152,45 +153,11 @@ final class WakeSettings {
     }
 
     private void row(LinearLayout list, int label, String value, Runnable onTap) {
-        LinearLayout r = new LinearLayout(a);
-        r.setOrientation(LinearLayout.HORIZONTAL);
-        r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setMinimumHeight(Ui.dp(a, 52));
-        r.setPadding(Ui.dp(a, 16), 0, Ui.dp(a, 16), 0);
-        android.util.TypedValue tv = new android.util.TypedValue();
-        a.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tv, true);
-        r.setBackgroundResource(tv.resourceId);
-        TextView l = new TextView(a);
-        l.setText(label);
-        l.setTextSize(16);
-        l.setTextColor(a.getColor(R.color.text));
-        r.addView(l, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        TextView v = new TextView(a);
-        v.setText(value);
-        v.setTextSize(15);
-        v.setTextColor(a.getColor(R.color.text2));
-        v.setGravity(Gravity.END);
-        v.setSingleLine(true);
-        v.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
-        LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-        vp.setMarginStart(Ui.dp(a, 12));
-        r.addView(v, vp);
-        r.setOnClickListener(x -> onTap.run());
-        list.addView(r);
+        Ui.valueRow(list, a.getString(label), value, true, x -> onTap.run());
     }
 
     private TextView action(int text) {
-        TextView t = new TextView(a);
-        t.setText(text);
-        t.setTextSize(16);
-        t.setTextColor(a.getColor(R.color.accent));
-        t.setGravity(Gravity.CENTER_VERTICAL);
-        t.setMinHeight(Ui.dp(a, 52));
-        t.setPadding(Ui.dp(a, 16), 0, Ui.dp(a, 16), 0);
-        android.util.TypedValue tv = new android.util.TypedValue();
-        a.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tv, true);
-        t.setBackgroundResource(tv.resourceId);
-        return t;
+        return Ui.actionRow(a, a.getString(text));
     }
 
     interface Check {
