@@ -47,7 +47,7 @@
 
     <string name="setup">Настройка трансляции</string>
     <string name="step_pc">TapMirror на ПК</string>
-    <string name="step_pc_body">Скачайте TapMirror.exe и запустите. Он работает в трее и сам скачает scrcpy.</string>
+    <string name="step_pc_body">Скачайте TapMirror.exe и запустите. Остальное он скачает сам.</string>
     <string name="open_download">Открыть страницу загрузки</string>
 
     <string name="step_find">Ваш ПК</string>
@@ -65,7 +65,7 @@
     <string name="pc_state_offline">не отвечает</string>
     <string name="pc_state_unpaired">нет сопряжения</string>
     <string name="pc_state_old">старый TapMirror</string>
-    <string name="pc_hint">Телефон запоминает ПК по его ID, а не по адресу. Если сменилась сеть или адрес, телефон сам найдёт ПК заново, искать снова не нужно. Поиск нужен, только чтобы выбрать другой ПК. Адрес вводите, если поиск ничего не находит, например из-за VPN или в гостевой сети.</string>
+    <string name="pc_hint">Телефон сам найдёт этот ПК снова, даже в другой сети. Искать нужно, только чтобы выбрать другой ПК. Адрес вводите, если поиск не находит ПК (VPN, гостевой Wi-Fi).</string>
     <string name="address_title">Адрес ПК</string>
     <string name="address_body">Адрес есть в меню TapMirror в трее («This PC»). Пригодится, если поиск не находит ПК, например из-за VPN.</string>
 
@@ -76,24 +76,24 @@
     <string name="access_root_unknown">Root: ещё не проверен</string>
     <string name="access_wss_ok">Разрешение без root: выдано</string>
     <string name="access_wss_no">Разрешение без root: не выдано</string>
-    <string name="access_root_body">С root отладка включается только на время трансляции. Больше ничего не нужно.</string>
-    <string name="access_wss_body">Без root нужно один раз выдать разрешение с ПК. В меню трея выберите «Set up a phone without root…» или выполните команду по USB:</string>
+    <string name="access_root_body">С root больше ничего не нужно: отладка включается только на время трансляции.</string>
+    <string name="access_wss_body">Без root один раз выдайте разрешение с ПК: меню трея → «Set up a phone without root…» или эта команда по USB:</string>
     <string name="check_root">Проверить root</string>
     <string name="copy_command">Скопировать команду</string>
     <string name="copied">Скопировано</string>
 
     <string name="step_dev">Параметры разработчика</string>
-    <string name="step_dev_body">Включите их: Настройки → О телефоне → 7 раз нажмите «Номер сборки». Без root также один раз разрешите «Отладку по Wi-Fi» в своей сети.</string>
+    <string name="step_dev_body">Настройки → О телефоне → 7 раз нажмите «Номер сборки». Без root ещё один раз разрешите «Отладку по Wi-Fi» в своей сети.</string>
     <string name="open_dev">Открыть параметры разработчика</string>
 
     <string name="step_tile">Плитка в шторке</string>
-    <string name="step_tile_body">Нажмите плитку - трансляция начнётся, ещё раз - остановится. Долгое нажатие открывает приложение.</string>
+    <string name="step_tile_body">Нажатие - старт или стоп. Долгое нажатие открывает приложение.</string>
     <string name="tile_added">Плитка: добавлена</string>
     <string name="tile_not_added">Плитка: не добавлена</string>
     <string name="add_tile">Добавить плитку</string>
 
     <string name="step_notif">Уведомления или только плитка</string>
-    <string name="step_notif_body">С уведомлениями виден статус и кнопка «Стоп». Без них статус показывает плитка.</string>
+    <string name="step_notif_body">В уведомлении видны статус и кнопка «Стоп». Без него статус показывает плитка.</string>
     <string name="notif_tile_only">Уведомления: выключены, только плитка</string>
     <string name="notif_turn_on">Включить</string>
     <string name="notif_turn_off">Выключить (только плитка)</string>
@@ -120,12 +120,12 @@
     <string name="mode_wireless">Отладка по Wi-Fi (без root)</string>
 
     <string name="how">Как это работает</string>
-    <string name="how_body">1. Вы нажимаете плитку - телефон находит ПК в Wi-Fi.\n2. Телефон включает отладку на время трансляции.\n3. ПК открывает окно с экраном телефона.\n4. Когда закончите, отладка выключится.\n\nВ первый раз ПК спросит, разрешить ли телефон.</string>
+    <string name="how_body">1. Вы нажимаете плитку, телефон находит ПК.\n2. Отладка включается на время трансляции.\n3. ПК показывает экран телефона в окне.\n4. В конце отладка выключается.\n\nВ первый раз ПК спросит, разрешить ли телефон.</string>
     <string name="trouble">Если не работает</string>
-    <string name="trouble_body">• ПК не находится - проверьте значок TapMirror в трее и что сеть одна. Гостевой Wi-Fi не подойдёт. В меню трея можно разрешить TapMirror в брандмауэре.\n\n• Не работает банковское приложение - выберите «После трансляции» → «Всегда выключать отладку».\n\n• Без root после смены сети снова разрешите «Отладку по Wi-Fi».\n\n• Телефон спрашивает «Разрешить отладку?» - отметьте «Всегда разрешать».</string>
-    <string name="github">Исходный код и справка на GitHub</string>
-    <string name="report_body">Нашли ошибку? Скопируйте сведения и вставьте в отчёт. Личных данных там нет.</string>
-    <string name="copy_report">Скопировать сведения для отчёта</string>
+    <string name="trouble_body">• ПК не находится - проверьте, что TapMirror запущен на ПК (значок в трее) и сеть одна. Гостевой Wi-Fi не подойдёт. В меню трея можно разрешить TapMirror в брандмауэре.\n\n• Ругается банковское приложение - «После трансляции» → «Всегда выключать отладку».\n\n• Без root в новой сети снова разрешите «Отладку по Wi-Fi».\n\n• Телефон спрашивает «Разрешить отладку?» - отметьте «Всегда разрешать».</string>
+    <string name="github">Код и справка на GitHub</string>
+    <string name="report_body">Нашли ошибку? Скопируйте сведения и вставьте в отчёт. Личных данных в них нет.</string>
+    <string name="copy_report">Скопировать сведения</string>
     <string name="report_copied">Скопировано. Вставьте в отчёт на GitHub.</string>
     <string name="report_bug">Сообщить об ошибке</string>
 
@@ -271,7 +271,7 @@
     <string name="set_scr_fps">Экран ПК: кадров в секунду</string>
     <string name="scr_res_auto">Авто</string>
     <string name="scr_res_full">Как на ПК</string>
-    <string name="scr_hint_set">Чем выше разрешение и частота, тем больше нагрузка на Wi-Fi, телефон и ПК. Частота - верхний предел: если сеть не успевает, кадров будет меньше.</string>
+    <string name="scr_hint_set">Чем выше значения, тем больше нагрузка на Wi-Fi, телефон и ПК. В медленной сети кадров будет меньше.</string>
     <string name="set_speed">Скорость тачпада</string>
     <string name="set_natural">Естественная прокрутка</string>
     <string name="set_nav_swipe">Два пальца вбок: назад / вперёд</string>
@@ -304,7 +304,7 @@
     <string name="wol_bcast_bad">Адрес IPv4, например 192.168.1.255</string>
     <string name="wol_port">Порт</string>
     <string name="port_bad">От 1 до 65535</string>
-    <string name="wol_hint">ПК сам сообщает свой MAC. В BIOS и настройках сетевой карты ПК должен быть включён Wake-on-LAN.</string>
+    <string name="wol_hint">Включите Wake-on-LAN в BIOS и в настройках сетевой карты ПК. MAC-адрес ПК сообщит сам.</string>
     <string name="ssh_section">Через роутер</string>
     <string name="ssh_on">Будить из любой сети</string>
     <string name="ssh_host">Адрес роутера</string>
@@ -327,7 +327,7 @@
     <string name="ssh_test_ok">Подключено. %1$s\n\nКлюч роутера: %2$s</string>
     <string name="ssh_reset_key">Забыть ключ роутера</string>
     <string name="ssh_reset_key_q">Только если вы сбросили или заменили роутер. Сохранённый ключ: %1$s</string>
-    <string name="ssh_hint">Роутер с SSH и ether-wake (OpenWrt, Keenetic, ASUS Merlin…). Вне дома через него же идёт управление ПК (выключение, сон, тачпад, медиа), пробрасывать порты на роутере не нужно; роутер должен разрешать проброс по SSH (dropbear по умолчанию разрешает). Сначала дома нажмите «Проверить подключение», чтобы телефон запомнил ключ роутера. Пароль хранится зашифрованным. По мотивам limcore-wol от limon.</string>
+    <string name="ssh_hint">Нужен роутер с SSH и ether-wake (OpenWrt, Keenetic, ASUS Merlin…). Тогда ПК можно будить и управлять им из любой сети, без проброса портов. Сначала один раз нажмите «Проверить подключение» дома. Пароль хранится зашифрованным. По мотивам limcore-wol от limon.</string>
     <string name="ssh_err_no_host">Не указан адрес роутера</string>
     <string name="ssh_err_no_user">Не указан логин</string>
     <string name="ssh_err_command">Роутер вернул ошибку: %1$s</string>

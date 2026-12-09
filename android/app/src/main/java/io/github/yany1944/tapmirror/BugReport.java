@@ -34,6 +34,13 @@ final class BugReport {
                 .append(", PC found before: ").append(p.pcId() != null ? "yes" : "no")
                 .append(", notifications: ").append(c.getSystemService(NotificationManager.class)
                         .areNotificationsEnabled() ? "on" : "off").append('\n');
+        Network wifi = Net.wifi(c);
+        if (wifi != null && MirrorService.state == MirrorService.IDLE) {
+            // whether this phone sees its own Wireless debugging (on only during a session, unless
+            // turned on by hand): tells "it never starts" apart from "the PC can't see it"
+            int port = AdbPort.find(c, wifi, 2500);
+            sb.append("Wireless debugging seen by the phone: ").append(port != 0 ? "port " + port : "no").append('\n');
+        }
         if (MirrorService.state == MirrorService.IDLE && !MirrorService.detail.isEmpty()) {
             sb.append("Last error: ").append(MirrorService.detail).append('\n');
         }

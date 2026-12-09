@@ -54,7 +54,7 @@
     <string name="ok" translatable="false">✔</string>
     <string name="todo" translatable="false">○</string>
     <string name="step_pc">TapMirror on your PC</string>
-    <string name="step_pc_body">Download TapMirror.exe and run it. It lives in the tray and gets scrcpy for you.</string>
+    <string name="step_pc_body">Download TapMirror.exe and run it. It gets the rest by itself.</string>
     <string name="open_download">Open download page</string>
 
     <string name="step_find">Your PC</string>
@@ -72,7 +72,7 @@
     <string name="pc_state_offline">not answering</string>
     <string name="pc_state_unpaired">not paired</string>
     <string name="pc_state_old">old TapMirror</string>
-    <string name="pc_hint">The phone remembers this PC by its ID, not by its address. When the network or the address changes, the phone finds the PC again by itself, so there is no need to search again. Search only to choose another PC. Enter the address if search finds nothing, for example behind a VPN or on guest Wi-Fi.</string>
+    <string name="pc_hint">The phone finds this PC again by itself, even on another network. Search only to choose another PC. Enter the address if search can\'t find it (VPN, guest Wi-Fi).</string>
     <string name="address_title">PC address</string>
     <string name="address_body">The TapMirror tray menu shows it (\"This PC\"). Useful when search can\'t find the PC, for example behind a VPN.</string>
 
@@ -83,24 +83,24 @@
     <string name="access_root_unknown">Root: not checked yet</string>
     <string name="access_wss_ok">No-root permission: granted</string>
     <string name="access_wss_no">No-root permission: not granted</string>
-    <string name="access_root_body">With root, debugging turns on only while you mirror. Nothing else to do.</string>
-    <string name="access_wss_body">Without root, the PC grants one permission once. In the tray menu choose \"Set up a phone without root…\", or run this over USB:</string>
+    <string name="access_root_body">With root, nothing else is needed: debugging is on only while you mirror.</string>
+    <string name="access_wss_body">Without root, give one permission from the PC once: tray menu → \"Set up a phone without root…\", or this command over USB:</string>
     <string name="check_root">Check root</string>
     <string name="copy_command">Copy command</string>
     <string name="copied">Copied</string>
 
     <string name="step_dev">Developer options</string>
-    <string name="step_dev_body">Turn them on: Settings → About phone → tap \"Build number\" 7 times. Without root, also allow Wireless debugging once on your Wi-Fi.</string>
+    <string name="step_dev_body">Settings → About phone → tap \"Build number\" 7 times. Without root, also allow Wireless debugging on your Wi-Fi once.</string>
     <string name="open_dev">Open developer options</string>
 
     <string name="step_tile">Quick settings tile</string>
-    <string name="step_tile_body">Tap the tile to start, tap again to stop. Long-press opens the app.</string>
+    <string name="step_tile_body">Tap to start or stop. Long-press opens the app.</string>
     <string name="tile_added">Tile: added</string>
     <string name="tile_not_added">Tile: not added</string>
     <string name="add_tile">Add tile</string>
 
     <string name="step_notif">Notifications or tile only</string>
-    <string name="step_notif_body">With notifications you see the status and a Stop button. Without them, the tile shows the status.</string>
+    <string name="step_notif_body">The notification shows the status and a Stop button. Without it, the tile shows the status.</string>
     <string name="notif_tile_only">Notifications: off, tile only</string>
     <string name="notif_turn_on">Turn on</string>
     <string name="notif_turn_off">Turn off (tile only)</string>
@@ -129,12 +129,12 @@
 
     <!-- help -->
     <string name="how">How it works</string>
-    <string name="how_body">1. You tap the tile, the phone finds the PC on Wi-Fi.\n2. The phone turns on debugging for this session.\n3. The PC opens a window with the phone screen.\n4. When you\'re done, debugging turns off.\n\nThe first time, the PC asks you to allow the phone.</string>
+    <string name="how_body">1. You tap the tile, the phone finds the PC.\n2. Debugging turns on for this session.\n3. The PC shows the phone screen in a window.\n4. At the end, debugging turns off.\n\nThe first time, the PC asks you to allow the phone.</string>
     <string name="trouble">Troubleshooting</string>
-    <string name="trouble_body">• PC not found: check the TapMirror icon in the tray and that both are on the same Wi-Fi. Guest Wi-Fi won\'t work. The tray menu can allow TapMirror through the firewall.\n\n• A banking app complains: set \"After mirroring\" to \"Always turn debugging off\".\n\n• Without root, allow Wireless debugging again after changing Wi-Fi.\n\n• The phone asks \"Allow debugging?\": tick \"Always allow\".</string>
-    <string name="github">Source code and help on GitHub</string>
-    <string name="report_body">Found a bug? Copy the info and paste it into the report. It has no personal data.</string>
-    <string name="copy_report">Copy info for a bug report</string>
+    <string name="trouble_body">• PC not found: check that TapMirror runs on the PC (tray icon) and both are on the same Wi-Fi. Guest Wi-Fi won\'t work. The tray menu can allow TapMirror through the firewall.\n\n• A banking app complains: \"After mirroring\" → \"Always turn debugging off\".\n\n• Without root, allow Wireless debugging again on a new Wi-Fi.\n\n• The phone asks \"Allow debugging?\": tick \"Always allow\".</string>
+    <string name="github">Code and help on GitHub</string>
+    <string name="report_body">Found a bug? Copy the details and paste them into the report. No personal data in them.</string>
+    <string name="copy_report">Copy details</string>
     <string name="report_copied">Copied. Paste it into the report on GitHub.</string>
     <string name="report_bug">Report a bug</string>
 
@@ -280,7 +280,7 @@
     <string name="set_scr_fps">PC screen: frames per second</string>
     <string name="scr_res_auto">Auto</string>
     <string name="scr_res_full">Same as the PC</string>
-    <string name="scr_hint_set">Higher values load the Wi-Fi, the phone and the PC more. The frame rate is an upper limit: a slow network shows fewer.</string>
+    <string name="scr_hint_set">Higher values load the Wi-Fi, the phone and the PC more. On a slow network you get fewer frames.</string>
     <string name="set_speed">Touchpad speed</string>
     <string name="set_natural">Natural scrolling</string>
     <string name="set_nav_swipe">Two fingers sideways: Back / Forward</string>
@@ -313,7 +313,7 @@
     <string name="wol_bcast_bad">An IPv4 address, like 192.168.1.255</string>
     <string name="wol_port">Port</string>
     <string name="port_bad">From 1 to 65535</string>
-    <string name="wol_hint">The PC tells its MAC on its own. Wake-on-LAN must be on in the PC\'s BIOS and network card settings.</string>
+    <string name="wol_hint">Turn on Wake-on-LAN in the PC\'s BIOS and network card settings. The PC tells its MAC by itself.</string>
     <string name="ssh_section">Through the router</string>
     <string name="ssh_on">Wake from any network</string>
     <string name="ssh_host">Router address</string>
@@ -336,7 +336,7 @@
     <string name="ssh_test_ok">Connected. %1$s\n\nRouter key: %2$s</string>
     <string name="ssh_reset_key">Forget router key</string>
     <string name="ssh_reset_key_q">Only if you reset or replaced the router. Saved key: %1$s</string>
-    <string name="ssh_hint">A router with SSH and ether-wake (OpenWrt, Keenetic, ASUS Merlin…). Away from home the PC is also controlled through it (shut down, sleep, touchpad, media), with nothing forwarded on the router; the router must allow SSH port forwarding (dropbear does by default). First tap \"Check connection\" at home, so the phone learns the router\'s key. The password is stored encrypted. Based on limcore-wol by limon.</string>
+    <string name="ssh_hint">Needs a router with SSH and ether-wake (OpenWrt, Keenetic, ASUS Merlin…). Then you can wake and control the PC from any network, without port forwarding. Tap \"Check connection\" once at home first. The password is stored encrypted. Based on limcore-wol by limon.</string>
     <string name="ssh_err_no_host">No router address</string>
     <string name="ssh_err_no_user">No login</string>
     <string name="ssh_err_command">The router reported an error: %1$s</string>

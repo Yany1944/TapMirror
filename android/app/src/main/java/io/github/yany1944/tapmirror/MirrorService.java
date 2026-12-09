@@ -103,10 +103,16 @@ public class MirrorService extends Service {
             if (mode == null) throw new Exception(getString(R.string.err_not_set_up));
             int port = DebugSwitch.enable(this, p, mode);
             if (stopRequested) return;
+            // Wireless debugging has a random port: the phone sees its own mDNS announcement even
+            // where the PC can't (firewall, network); 0 leaves the search to the PC as before
+            boolean tls = port == 0;
+            if (tls) port = AdbPort.find(this, wifi, 8000);
+            Log.i(Net.TAG, "adb port " + port + (tls ? " (Wireless debugging)" : ""));
+            if (stopRequested) return;
 
             String tap = Long.toString(new SecureRandom().nextLong() & Long.MAX_VALUE, 36);
             byte[] start = Net.Msg.build("START", "id", p.phoneId(), "tap", tap, "name", Build.MODEL,
-                    "adb", String.valueOf(port), "size", p.maxSize(), "bitrate", p.bitrate(),
+                    "adb", String.valueOf(port), "tls", flag(tls), "size", p.maxSize(), "bitrate", p.bitrate(),
                     "fps", p.maxFps(), "codec", p.codec(), "video", flag(p.video()),
                     "audio", flag(p.audio()), "screenoff", flag(p.screenOff()),
                     "awake", flag(p.stayAwake()));

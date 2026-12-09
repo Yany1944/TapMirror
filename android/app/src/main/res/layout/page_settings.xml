@@ -154,7 +154,8 @@
             <TextView android:id="@+id/tvRoot" style="@style/Status" />
             <TextView android:id="@+id/tvWss" style="@style/Status" />
             <TextView style="@style/Label" android:text="@string/mode_label" />
-            <Spinner android:id="@+id/spMode" style="@style/Choice" android:layout_width="match_parent" />
+            <Spinner android:id="@+id/spMode" style="@style/Choice" android:layout_width="match_parent"
+                android:layout_marginStart="-8dp" android:gravity="start|center_vertical" />
             <TextView style="@style/Body" android:text="@string/access_root_body" />
             <Button android:id="@+id/btnRoot" style="@style/Action" android:text="@string/check_root" />
             <TextView style="@style/Body" android:layout_marginTop="8dp" android:text="@string/access_wss_body" />

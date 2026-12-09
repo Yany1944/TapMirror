@@ -6,6 +6,19 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-09
+
+### Changed
+
+- Switches have the classic iOS shape: a 51 x 31 track with a round knob. / Переключатели в классической форме iOS: дорожка 51 x 31 с круглым бегунком.
+- Simpler, shorter texts in Settings. / Тексты в настройках стали проще и короче.
+- The notes under lists have more space above them. / Подписи под списками отодвинуты от них.
+
+### Fixed
+
+- Without root, mirroring could fail with "Wireless debugging didn't start on the phone" while it had started: the PC looked for its port over mDNS, which a firewall or the network can hide. Now the phone finds its own port and sends it to the PC; the PC still searches itself for older phones. The bug report also says whether the phone sees its Wireless debugging. Update both apps. / Без root трансляция могла падать с ошибкой «Wireless debugging didn't start», хотя отладка включилась: ПК искал её порт через mDNS, а брандмауэр или сеть могут это скрыть. Теперь телефон сам находит свой порт и передаёт его ПК; для старых версий телефона ПК по-прежнему ищет сам. В отчёте об ошибке теперь видно, видит ли телефон свою отладку по Wi-Fi. Обновите оба приложения.
+- A short value like "60" in a list sat in the middle of the row instead of at the right edge. / Короткое значение вроде «60» стояло в середине строки, а не у правого края.
+
 ## [0.6.0] - 2026-12-09
 
 ### Changed
@@ -185,7 +198,8 @@ First public version. Tested on one phone and one PC (see "Tested on" in the REA
 
 </details>
 
-[Unreleased]: https://github.com/Yany1944/TapMirror/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/Yany1944/TapMirror/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/Yany1944/TapMirror/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/Yany1944/TapMirror/compare/v0.5.0...v0.6.0
 [0.1.2]: https://github.com/Yany1944/TapMirror/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/Yany1944/TapMirror/compare/v0.1.0...v0.1.1

@@ -339,6 +339,9 @@ namespace TapMirror
             {
                 if (Tools.ScrcpyDir() == null) throw new Exception("scrcpy isn't installed on the PC (tray menu → scrcpy).");
                 int port = s.AdbPort;
+                // Wireless debugging: the phone sends its port since 0.6.1 (it sees its own mDNS
+                // announcement when this PC can't); older phones send 0 and the PC looks for it
+                bool wireless = port == 0 || s.Request["tls"] == "1";
                 if (port == 0)
                 {
                     port = Tools.FindTlsPort(ip, 10000);
@@ -350,7 +353,18 @@ namespace TapMirror
                 if (s.Replaced || s.StopRequested) return;
                 bool rejected;
                 bool connected = Tools.Connect(serial, out output, out rejected);
-                if (!connected && rejected && s.AdbPort == 0)
+                if (!connected && !rejected && wireless && s.AdbPort != 0)
+                {
+                    // the port the phone saw may be stale (Wireless debugging restarted): ask mDNS too
+                    int found = Tools.FindTlsPort(ip, 4000);
+                    if (found != 0 && found != port)
+                    {
+                        Log.Write("phone said adb port " + port + ", mDNS says " + found);
+                        serial = ip + ":" + found;
+                        connected = Tools.Connect(serial, out output, out rejected);
+                    }
+                }
+                if (!connected && rejected && wireless)
                 {
                     Log.Write("adb key rejected by " + serial + ": " + output);
                     code = "pair";
