@@ -90,6 +90,11 @@ namespace TapMirror
         /// <summary>Runs a console program without a window and returns stdout + stderr.</summary>
         public static string Run(string exe, string args, int timeoutMs)
         {
+            return Run(exe, args, timeoutMs, false);
+        }
+
+        static string Run(string exe, string args, int timeoutMs, bool adb)
+        {
             if (Ending) return "error: Windows is shutting down";
             var psi = new ProcessStartInfo(exe, args)
             {
@@ -98,6 +103,7 @@ namespace TapMirror
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
             };
+            if (adb) UseOurAdbServer(psi);
             try
             {
                 using (var p = Process.Start(psi))
@@ -116,7 +122,102 @@ namespace TapMirror
 
         public static string Adb(string args, int timeoutMs)
         {
-            return Run(AdbPath(), args, timeoutMs);
+            return Run(AdbPath(), args, timeoutMs, true);
+        }
+
+        // ---------- which adb server ----------
+
+        const int DefaultAdbPort = 5037;
+        const int OwnAdbPort = 27198; // next to TapMirror's own 27199
+
+        static int adbPort;            // 0 = not chosen yet
+        static DateTime adbPortChecked;
+
+        /// <summary>
+        /// adb commands go to the adb server on port 5037, whoever started it. Other programs (phone
+        /// managers, emulators) ship old adb builds, and since their protocol version is the same (41)
+        /// our adb uses their server instead of restarting it. An adb older than 30 has no Wireless
+        /// debugging: "pair" says "unknown host service", mDNS finds nothing and connecting to the
+        /// phone's TLS port gets no answer. Then TapMirror runs its own server on another port.
+        /// </summary>
+        public static int AdbServerPort()
+        {
+            if (adbPort == OwnAdbPort) return adbPort; // the other server usually comes back: stay apart
+            if (adbPort != 0 && (DateTime.Now - adbPortChecked).TotalSeconds < 20) return adbPort;
+            adbPortChecked = DateTime.Now;
+            string exe;
+            int version;
+            if (OtherAdbServer(out exe, out version))
+            {
+                Log.Write("another program's adb server is on port " + DefaultAdbPort + " (" + exe + ", version " +
+                    (version > 0 ? version.ToString() : "unknown") + "), too old for Wireless debugging; " +
+                    "TapMirror uses its own on port " + OwnAdbPort);
+                adbPort = OwnAdbPort;
+            }
+            else adbPort = DefaultAdbPort;
+            return adbPort;
+        }
+
+        /// <summary>For adb and scrcpy (which runs adb): talk to the server TapMirror chose.</summary>
+        public static void UseOurAdbServer(ProcessStartInfo psi)
+        {
+            int port = AdbServerPort();
+            if (port != DefaultAdbPort) psi.EnvironmentVariables["ANDROID_ADB_SERVER_PORT"] = port.ToString();
+        }
+
+        /// <summary>
+        /// True if the adb server on port 5037 is another program's adb older than 30 (or one whose
+        /// version can't be read). exe and version describe it, also when false.
+        /// </summary>
+        public static bool OtherAdbServer(out string exe, out int version)
+        {
+            exe = null;
+            version = 0;
+            int pid = ListeningPid(DefaultAdbPort);
+            if (pid == 0) return false;
+            exe = ProcessPath(pid);
+            if (exe == null) { exe = "process " + pid; return false; } // can't tell: keep the old behaviour
+            if (string.Equals(Path.GetFullPath(exe), FullPath(AdbPath()), StringComparison.OrdinalIgnoreCase)) return false;
+            // only an adb is asked its version; anything else on the port isn't usable anyway
+            if (Path.GetFileName(exe).IndexOf("adb", StringComparison.OrdinalIgnoreCase) < 0) return true;
+            var m = Regex.Match(Run(exe, "version", 5000), @"Version (\d+)\.");
+            if (m.Success) version = int.Parse(m.Groups[1].Value);
+            return version < 30;
+        }
+
+        static string FullPath(string exe)
+        {
+            try { return Path.GetFullPath(exe); } catch { return exe; }
+        }
+
+        /// <summary>The process listening on a local TCP port, or 0. netstat's state names are translated, so they aren't read.</summary>
+        static int ListeningPid(int port)
+        {
+            string netstat = Run(Path.Combine(Environment.SystemDirectory, "netstat.exe"), "-ano -p TCP", 10000);
+            foreach (string line in netstat.Split('\n'))
+            {
+                var m = Regex.Match(line, @"^\s*TCP\s+\S+:" + port + @"\s+\S+:0\s+\S+\s+(\d+)\s*$");
+                if (m.Success) return int.Parse(m.Groups[1].Value);
+            }
+            return 0;
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
+        [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+        static extern bool QueryFullProcessImageName(IntPtr h, int flags, System.Text.StringBuilder name, ref int size);
+
+        static string ProcessPath(int pid)
+        {
+            IntPtr h = OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, false, pid);
+            if (h == IntPtr.Zero) return null;
+            try
+            {
+                var sb = new System.Text.StringBuilder(1024);
+                int size = sb.Capacity;
+                return QueryFullProcessImageName(h, 0, sb, ref size) ? sb.ToString() : null;
+            }
+            finally { CloseHandle(h); }
         }
 
         /// <summary>Wireless debugging uses a random port; find it over mDNS by the phone's IP.</summary>
@@ -191,7 +292,7 @@ namespace TapMirror
             try
             {
                 using (var c = new System.Net.Sockets.TcpClient())
-                    return c.ConnectAsync("127.0.0.1", 5037).Wait(300) && c.Connected;
+                    return c.ConnectAsync("127.0.0.1", AdbServerPort()).Wait(300) && c.Connected;
             }
             catch { return false; }
         }

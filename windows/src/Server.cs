@@ -494,6 +494,7 @@ namespace TapMirror
                 RedirectStandardError = true,
             };
             psi.EnvironmentVariables["ADB"] = Tools.AdbPath();
+            Tools.UseOurAdbServer(psi);
             DataReceivedEventHandler collect = (o, e) =>
             {
                 if (e.Data == null) return;

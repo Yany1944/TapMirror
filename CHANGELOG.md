@@ -6,6 +6,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-09
+
+### Fixed
+
+- Mirroring without root failed ("adb couldn't connect: no answer", "unknown host service" when pairing) when another program had already started an old adb on the PC (phone managers, emulators). TapMirror's adb used that old server, which can't do Wireless debugging. Now TapMirror notices it and runs its own adb server on port 27198; the PC bug report shows which adb server is on port 5037. / Трансляция без root не работала («adb couldn't connect: no answer», «unknown host service» при сопряжении), если на ПК уже был запущен старый adb другой программы (менеджеры телефонов, эмуляторы). adb TapMirror работал через этот старый сервер, а он не умеет отладку по Wi-Fi. Теперь TapMirror это замечает и запускает свой сервер adb на порту 27198; в отчёте с ПК видно, чей сервер adb занимает порт 5037.
+
 ## [0.6.1] - 2026-12-09
 
 ### Changed
@@ -198,7 +204,8 @@ First public version. Tested on one phone and one PC (see "Tested on" in the REA
 
 </details>
 
-[Unreleased]: https://github.com/Yany1944/TapMirror/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/Yany1944/TapMirror/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/Yany1944/TapMirror/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/Yany1944/TapMirror/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/Yany1944/TapMirror/compare/v0.5.0...v0.6.0
 [0.1.2]: https://github.com/Yany1944/TapMirror/compare/v0.1.1...v0.1.2
