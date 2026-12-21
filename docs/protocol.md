@@ -39,7 +39,7 @@ The phone repeats `START` every 1.5 s until it gets an answer. The PC treats a r
 | `video` | `0`/`1` | `--no-video` when 0 |
 | `audio` | `0`/`1` | `--no-audio` when 0 |
 | `screenoff` | `0`/`1` | `--turn-screen-off` |
-| `awake` | `0`/`1` | `--stay-awake` |
+| `awake` | `0`/`1` | `--stay-awake`, only together with `screenoff=1`. Phones since 0.6.3 always send `0` and keep themselves awake with a screen wake lock while the screen is off. |
 
 The PC only passes these checked values to scrcpy, never raw text from the network.
 

@@ -168,7 +168,6 @@ public class MainActivity extends Activity {
             p.put("audio", on);
         });
         toggle(R.id.swScreenOff, "screen_off", p.screenOff());
-        toggle(R.id.swAwake, "stay_awake", p.stayAwake());
         toggle(R.id.swNatural, "natural_scroll", p.naturalScroll());
         toggle(R.id.swHaptics, "haptics", p.haptics());
         toggle(R.id.swNavSwipe, "nav_swipe", p.navSwipe());

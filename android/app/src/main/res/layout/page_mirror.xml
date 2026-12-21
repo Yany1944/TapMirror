@@ -93,7 +93,6 @@
             <Switch android:id="@+id/swVideo" style="@style/Toggle" android:text="@string/set_video" />
             <Switch android:id="@+id/swAudio" style="@style/Toggle" android:text="@string/set_audio" />
             <Switch android:id="@+id/swScreenOff" style="@style/Toggle" android:text="@string/set_screen_off" />
-            <Switch android:id="@+id/swAwake" style="@style/Toggle" android:text="@string/set_awake" />
         </LinearLayout>
 
         <TextView style="@style/Section" android:text="@string/set_after" />

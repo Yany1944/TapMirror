@@ -523,7 +523,10 @@ namespace TapMirror
             if (m["video"] == "0") a.Add("--no-video");
             if (m["audio"] == "0") a.Add("--no-audio");
             if (m["screenoff"] == "1") a.Add("--turn-screen-off");
-            if (m["awake"] == "1") a.Add("--stay-awake");
+            // Phones since 0.6.3 send awake=0 and hold a screen wake lock themselves. Older ones ask
+            // scrcpy, which changes the global "Stay awake while charging" setting and can leave it on
+            // if it doesn't get to restore it, so it's only used where it's needed: with the screen off.
+            if (m["awake"] == "1" && m["screenoff"] == "1") a.Add("--stay-awake");
             return string.Join(" ", a);
         }
     }

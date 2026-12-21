@@ -121,7 +121,6 @@ final class Prefs {
     boolean video() { return sp.getBoolean("video", true); }
     boolean audio() { return sp.getBoolean("audio", true); }
     boolean screenOff() { return sp.getBoolean("screen_off", false); }
-    boolean stayAwake() { return sp.getBoolean("stay_awake", true); }
 
     void put(String key, String value) { sp.edit().putString(key, value).apply(); }
     void put(String key, boolean value) { sp.edit().putBoolean(key, value).apply(); }

@@ -6,6 +6,16 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.6.3] - 2026-12-21
+
+### Changed
+
+- The "Keep the phone awake while mirroring" switch is gone. The phone now stays awake only with "Turn the phone screen off", and it does that itself with a screen wake lock, on battery too. Otherwise it locks after the screen timeout as usual. / Переключателя «Не давать телефону засыпать» больше нет. Телефон теперь не засыпает только в режиме «Гасить экран телефона», и делает это сам, в том числе без зарядки. В остальных случаях он, как обычно, блокируется по тайм-ауту экрана.
+
+### Fixed
+
+- After mirroring the phone could stay with "Stay awake" (Developer options) turned on: on charge its screen then never went off or to the always-on display. scrcpy's `--stay-awake` changes that system setting and doesn't always get to put it back. TapMirror no longer uses it with phones on 0.6.3; with older phones the PC uses it only with the screen off. If the phone already has it on, turn it off once in Developer options. / После трансляции на телефоне мог остаться включённым режим «Не выключать экран» (в настройках для разработчиков): на зарядке экран тогда не гас и не уходил в AOD. Опция scrcpy `--stay-awake` меняет эту системную настройку и не всегда успевает её вернуть. С телефоном на 0.6.3 TapMirror её больше не использует, со старыми версиями ПК включает её только вместе с «Гасить экран». Если режим уже остался включённым, выключите его один раз в настройках для разработчиков.
+
 ## [0.6.2] - 2026-12-09
 
 ### Fixed
@@ -204,7 +214,8 @@ First public version. Tested on one phone and one PC (see "Tested on" in the REA
 
 </details>
 
-[Unreleased]: https://github.com/Yany1944/TapMirror/compare/v0.6.2...HEAD
+[Unreleased]: https://github.com/Yany1944/TapMirror/compare/v0.6.3...HEAD
+[0.6.3]: https://github.com/Yany1944/TapMirror/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/Yany1944/TapMirror/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/Yany1944/TapMirror/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/Yany1944/TapMirror/compare/v0.5.0...v0.6.0

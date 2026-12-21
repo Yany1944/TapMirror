@@ -166,8 +166,7 @@ Mirroring, on the Mirror tab:
 | Video codec | H.264 | scrcpy `--video-codec` |
 | Mirror phone video to the PC | On | scrcpy `--no-video` when off |
 | Play phone audio on the PC | On | scrcpy `--no-audio` when off |
-| Turn the phone screen off | Off | scrcpy `--turn-screen-off` |
-| Keep the phone awake while mirroring | On | scrcpy `--stay-awake` |
+| Turn the phone screen off | Off | scrcpy `--turn-screen-off`; the phone also stays awake until mirroring ends |
 | After mirroring | Put debugging back as it was | or always turn it off |
 
 In the Settings tab: jump step, touchpad speed (also for scrolling), natural scrolling, sideways swipe for Back and Forward, vibration; Wake-on-LAN (the PC reports its MAC itself); and "Through the router" to wake the PC from any network. Wake-on-LAN must also be on in the PC's BIOS and network card settings.

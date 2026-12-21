@@ -40,6 +40,7 @@ public class MirrorService extends Service {
 
     private volatile boolean stopRequested;
     private volatile Thread worker;
+    private android.os.PowerManager.WakeLock awake;
 
     static void start(Context c) {
         c.startForegroundService(new Intent(c, MirrorService.class).setAction(ACTION_START));
@@ -115,13 +116,17 @@ public class MirrorService extends Service {
                     "adb", String.valueOf(port), "tls", flag(tls), "size", p.maxSize(), "bitrate", p.bitrate(),
                     "fps", p.maxFps(), "codec", p.codec(), "video", flag(p.video()),
                     "audio", flag(p.audio()), "screenoff", flag(p.screenOff()),
-                    "awake", flag(p.stayAwake()));
+                    // awake=0: the phone keeps itself awake (keepAwake), so scrcpy's --stay-awake
+                    // doesn't change the global "Stay awake while charging" setting
+                    "awake", "0");
+            if (p.screenOff()) keepAwake();
             talk(s, pc, tap, start);
         } catch (Exception e) {
             Log.w(Net.TAG, "session failed", e);
             error = e.getMessage() != null ? e.getMessage() : e.toString();
         } finally {
             if (s != null) s.close();
+            releaseAwake();
             if (p.screenOff()) wakeScreen();
             DebugSwitch.disable(this, p);
             if (error != null) showError(error);
@@ -273,6 +278,32 @@ public class MirrorService extends Service {
     private PendingIntent openApp() {
         return PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class),
                 PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /**
+     * With the screen turned off by scrcpy nobody touches the phone, so it would lock after the
+     * screen timeout and the PC would show the lock screen. A screen wake lock keeps it awake on
+     * battery too, changes no setting, and Android drops it by itself if this process dies.
+     * The power button still locks the phone.
+     */
+    @SuppressWarnings("deprecation")
+    private void keepAwake() {
+        try {
+            android.os.PowerManager pm = getSystemService(android.os.PowerManager.class);
+            android.os.PowerManager.WakeLock wl = pm.newWakeLock(
+                    android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK, "tapmirror:awake");
+            wl.setReferenceCounted(false);
+            wl.acquire();
+            awake = wl;
+        } catch (Exception e) {
+            Log.w(Net.TAG, "no screen wake lock", e);
+        }
+    }
+
+    private void releaseAwake() {
+        android.os.PowerManager.WakeLock wl = awake;
+        awake = null;
+        if (wl != null && wl.isHeld()) wl.release();
     }
 
     private void wakeScreen() {
