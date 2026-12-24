@@ -264,7 +264,7 @@ namespace TapMirror
         /// after reinstalling Windows). adb has no message of its own for that: it says "failed to connect
         /// to" at once, while a silent phone takes 10 s and a closed port says "cannot connect to".
         /// </summary>
-        public static bool Connect(string serial, out string output, out bool rejected)
+        public static bool Connect(string serial, out string output, out bool rejected, Func<bool> cancelled = null)
         {
             rejected = false;
             int fast = 0;
@@ -273,6 +273,7 @@ namespace TapMirror
             for (int i = 0; i < 6; i++)
             {
                 if (i > 0) Thread.Sleep(700);
+                if (cancelled != null && cancelled()) return false;
                 var sw = Stopwatch.StartNew();
                 output = Adb("connect " + serial, 6000).Trim();
                 if (output.Contains("connected to") && !output.Contains("failed"))
@@ -297,16 +298,13 @@ namespace TapMirror
             catch { return false; }
         }
 
-        /// <summary>
-        /// Stops the adb server after a session if TapMirror started it and no device uses it.
-        /// Waits first: the phone restarts adbd when the session ends, so USB devices vanish for a moment.
-        /// </summary>
-        public static void StopAdbServerIfOurs(bool wasRunning)
+        /// <summary>Stops the adb server if no device uses it. True if it was stopped.</summary>
+        public static bool StopAdbServer()
         {
-            if (wasRunning || Ending) return;
-            Thread.Sleep(4000);
             string devices = Adb("devices", 5000);
-            if (devices.Split('\n').Count(l => l.Contains("\t")) == 0) Adb("kill-server", 5000);
+            if (devices.Split('\n').Count(l => l.Contains("\t")) != 0) return false;
+            Adb("kill-server", 5000);
+            return true;
         }
 
         // ---------- downloading scrcpy ----------

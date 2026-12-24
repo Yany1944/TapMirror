@@ -91,7 +91,7 @@ TAPMIRROR/1 SEC pc=<pc id> d=<...>                                              
 `inner` is a normal message (`TAPMIRROR/1 TYPE key=value ...`). The phone adds `boot` (the PC's current one, from `HI`) and `seq`, a number that only grows (it starts from the clock in microseconds, so it keeps growing over app restarts). The PC:
 
 - ignores a message whose MAC doesn't match;
-- answers `UNPAIRED` (in the clear) if it has no key for `id`;
+- answers `UNPAIRED` (in the clear) if it has no key for `id`, or if the message is sealed with a key it doesn't know. After a repeated pairing the previous key works too, until the first message with the new one;
 - answers `ERR err=boot boot=<current>` to an old `boot`, and `ERR err=seq last=<n>` to a `seq` it has passed. The phone fixes its value and sends again with a new `seq`;
 - runs a command once: a repeat with the same `seq` gets the saved answer again (the last 64 are kept). So the phone can repeat a command whose answer got lost.
 

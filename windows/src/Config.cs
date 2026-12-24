@@ -26,6 +26,11 @@ namespace TapMirror
         public static readonly Dictionary<string, string> Blocked = new Dictionary<string, string>();
         /// <summary>Phone id → shared secret (base64) of phones paired for remote control. Lock it to use it.</summary>
         public static readonly Dictionary<string, string> Keys = new Dictionary<string, string>();
+        /// <summary>
+        /// The secret from before the last pairing, until the phone uses the new one: the phone keeps the old
+        /// one if the pairing wasn't finished there. Under the same lock as Keys.
+        /// </summary>
+        public static readonly Dictionary<string, string> OldKeys = new Dictionary<string, string>();
 
         public static bool HasKey(string id)
         {
@@ -36,7 +41,7 @@ namespace TapMirror
         public static void RemovePhone(string id)
         {
             Allowed.Remove(id);
-            lock (Keys) Keys.Remove(id);
+            lock (Keys) { Keys.Remove(id); OldKeys.Remove(id); }
             Remote.Forget(id);
             Save();
         }
@@ -62,6 +67,7 @@ namespace TapMirror
                     else if (k.StartsWith("allow.")) Allowed[k.Substring(6)] = v;
                     else if (k.StartsWith("block.")) Blocked[k.Substring(6)] = v;
                     else if (k.StartsWith("key.")) Keys[k.Substring(4)] = v;
+                    else if (k.StartsWith("oldkey.")) OldKeys[k.Substring(7)] = v;
                 }
             }
             if (string.IsNullOrEmpty(PcId))
@@ -91,7 +97,11 @@ namespace TapMirror
                 sb.AppendLine("updates=" + (CheckUpdates ? "1" : "0"));
                 foreach (var kv in Allowed) sb.AppendLine("allow." + kv.Key + "=" + kv.Value);
                 foreach (var kv in Blocked) sb.AppendLine("block." + kv.Key + "=" + kv.Value);
-                lock (Keys) foreach (var kv in Keys) sb.AppendLine("key." + kv.Key + "=" + kv.Value);
+                lock (Keys)
+                {
+                    foreach (var kv in Keys) sb.AppendLine("key." + kv.Key + "=" + kv.Value);
+                    foreach (var kv in OldKeys) sb.AppendLine("oldkey." + kv.Key + "=" + kv.Value);
+                }
                 Directory.CreateDirectory(AppData);
                 File.WriteAllText(IniPath, sb.ToString(), new UTF8Encoding(false));
             }

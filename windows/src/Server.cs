@@ -213,7 +213,12 @@ namespace TapMirror
                 case "STOP":
                     {
                         Session s = ByTap(m["tap"]);
-                        if (s != null) { s.StopRequested = true; Close(s); }
+                        if (s != null)
+                        {
+                            if (!s.StopRequested) Log.Write("stop from " + s.Name + (s.Running ? "" : " while connecting"));
+                            s.StopRequested = true;
+                            Close(s);
+                        }
                         // gave up while the approval question is open: the answer is still saved, but nothing starts
                         string waiting = null;
                         foreach (var kv in pendingApproval) if (kv.Value["tap"] == m["tap"]) waiting = kv.Key;
@@ -290,6 +295,7 @@ namespace TapMirror
             {
                 // the phone restarted adb for its new request, so the old session is dead or dying
                 old.Replaced = true;
+                Log.Write("new request from " + old.Name + ", ending its session");
                 Close(old);
             }
             int adbPort;
@@ -328,13 +334,50 @@ namespace TapMirror
 
         // ---------- session thread ----------
 
+        // Sessions overlap: after stop and start the old one still cleans up while the new one connects.
+        // Its "adb disconnect" and "kill-server" must not hit the new one.
+        static readonly object adbLock = new object();
+        static readonly List<string> adbUsers = new List<string>(); // the phone's IP, or "usb", of each session
+        static bool adbServerOurs; // TapMirror started the adb server that runs
+
+        static void BeginAdb(string who)
+        {
+            lock (adbLock)
+            {
+                if (!Tools.AdbServerRunning()) adbServerOurs = true;
+                adbUsers.Add(who);
+            }
+        }
+
+        /// <summary>
+        /// Ends a session's use of adb. cleanUp runs only if no newer session uses the same phone. Then stops
+        /// the adb server if TapMirror started it and nothing uses it.
+        /// </summary>
+        static void EndAdb(string who, Action cleanUp)
+        {
+            lock (adbLock)
+            {
+                adbUsers.Remove(who);
+                if (cleanUp != null && !adbUsers.Contains(who)) cleanUp();
+                if (adbUsers.Count > 0 || !adbServerOurs || Tools.Ending) return;
+            }
+            // the phone restarts adbd when the session ends, so USB devices vanish for a moment
+            Thread.Sleep(4000);
+            lock (adbLock)
+            {
+                if (adbUsers.Count > 0 || !adbServerOurs || Tools.Ending) return;
+                if (Tools.StopAdbServer()) adbServerOurs = false;
+            }
+        }
+
         static void Run(Session s)
         {
             string ip = s.Phone.Address.ToString();
             string serial = null;
             string error = null, code = "";
-            bool serverWasRunning = Tools.AdbServerRunning();
+            Func<bool> over = () => s.Replaced || s.StopRequested;
             Log.Write("session for " + s.Name + " " + ip + " adb port " + s.AdbPort);
+            BeginAdb(ip);
             try
             {
                 if (Tools.ScrcpyDir() == null) throw new Exception("scrcpy isn't installed on the PC (tray menu → scrcpy).");
@@ -352,7 +395,8 @@ namespace TapMirror
                 string output;
                 if (s.Replaced || s.StopRequested) return;
                 bool rejected;
-                bool connected = Tools.Connect(serial, out output, out rejected);
+                bool connected = Tools.Connect(serial, out output, out rejected, over);
+                if (over()) return;
                 if (!connected && !rejected && wireless && s.AdbPort != 0)
                 {
                     // the port the phone saw may be stale (Wireless debugging restarted): ask mDNS too
@@ -361,7 +405,7 @@ namespace TapMirror
                     {
                         Log.Write("phone said adb port " + port + ", mDNS says " + found);
                         serial = ip + ":" + found;
-                        connected = Tools.Connect(serial, out output, out rejected);
+                        connected = Tools.Connect(serial, out output, out rejected, over);
                     }
                 }
                 if (!connected && rejected && wireless)
@@ -373,8 +417,17 @@ namespace TapMirror
                         "\"Pair device with pairing code\", and type the code in the TapMirror window on the PC.");
                 }
                 if (!connected) throw new Exception("adb couldn't connect: " + output);
+                Log.Write("adb connected to " + serial);
                 if (s.Replaced || s.StopRequested) return;
-                error = RunScrcpy(s, serial);
+                bool lost;
+                error = RunScrcpy(s, serial, out lost);
+                if (lost && !over())
+                {
+                    // the phone was there a moment ago: its adb restarted, or something disconnected it
+                    Log.Write("scrcpy lost the phone while starting, connecting again");
+                    if (Tools.Connect(serial, out output, out rejected, over) && !over()) error = RunScrcpy(s, serial, out lost);
+                    if (over()) error = null;
+                }
             }
             catch (Exception e)
             {
@@ -395,12 +448,11 @@ namespace TapMirror
                     Log.Write("session error: " + error);
                     Tray.Balloon("Mirroring " + s.Name + " failed: " + error, ToolTipIcon.Error);
                 }
-                if (serial != null)
+                EndAdb(ip, serial == null ? (Action)null : () =>
                 {
                     if (s.Request["screenoff"] == "1") Tools.Adb("-s " + serial + " shell input keyevent 224", 2000);
                     Tools.Adb("disconnect " + serial, 3000);
-                }
-                Tools.StopAdbServerIfOurs(serverWasRunning);
+                });
                 ui.Post(_ =>
                 {
                     Session cur;
@@ -411,19 +463,17 @@ namespace TapMirror
         }
 
         /// <summary>Runs scrcpy until it exits. Returns null on a normal close, or an error text.</summary>
-        static string RunScrcpy(Session s, string serial)
+        static string RunScrcpy(Session s, string serial, out bool lost)
         {
             string args = "-s " + serial + " " + PhoneOptions(s.Request, s.Name);
             var tail = new Queue<string>();
             Process p = StartScrcpy(args, tail);
             s.Scrcpy = p;
-            var started = DateTime.Now;
+            if (s.Replaced || s.StopRequested) Close(s); // asked to stop just before there was something to close
 
             // A window opened by a background app lands behind the active one, so pull it to the front.
             // No window within 25 s means scrcpy is stuck (the phone went away while it was starting).
-            IntPtr h = IntPtr.Zero;
-            while (h == IntPtr.Zero && !p.WaitForExit(200) && (DateTime.Now - started).TotalSeconds < 25)
-                h = Tools.WindowOf(p);
+            IntPtr h = WaitForWindow(p, tail);
             if (h != IntPtr.Zero)
             {
                 s.Running = true;
@@ -438,10 +488,29 @@ namespace TapMirror
             string output;
             lock (tail) output = string.Join("\n", tail.ToArray());
             Log.Write("scrcpy " + args + " exited " + p.ExitCode + "\n" + output);
+            lost = h == IntPtr.Zero && (output.Contains("Could not find any ADB device") || output.Contains("Could not find ADB device"));
             if (s.StopRequested || s.Replaced) return null;
             if (h == IntPtr.Zero) return LastError(output, "scrcpy didn't open a window");
             // closed by the user, or the phone stopped (that also ends scrcpy): both are normal ends
             return null;
+        }
+
+        /// <summary>
+        /// The scrcpy window, or zero if scrcpy ended or failed. scrcpy 5.0.1 can hang after it has printed
+        /// "Server connection failed" (it does when adb answers at once), so that line ends the wait too.
+        /// </summary>
+        static IntPtr WaitForWindow(Process p, Queue<string> tail)
+        {
+            var started = DateTime.Now;
+            while (!p.WaitForExit(200) && (DateTime.Now - started).TotalSeconds < 25)
+            {
+                IntPtr h = Tools.WindowOf(p);
+                if (h != IntPtr.Zero) return h;
+                bool failed = false;
+                lock (tail) foreach (string l in tail) if (l.StartsWith("ERROR: Server connection failed")) failed = true;
+                if (failed) { p.WaitForExit(500); break; }
+            }
+            return IntPtr.Zero;
         }
 
         static string LastError(string output, string fallback)
@@ -460,25 +529,22 @@ namespace TapMirror
             OnChanged();
             new Thread(() =>
             {
-                bool serverWasRunning = Tools.AdbServerRunning();
+                BeginAdb("usb");
                 try
                 {
                     if (Tools.ScrcpyDir() == null) { Tray.Balloon("scrcpy isn't installed (tray menu → scrcpy).", ToolTipIcon.Warning); return; }
                     var tail = new Queue<string>();
                     Process p = StartScrcpy("-d", tail);
                     s.Scrcpy = p;
-                    IntPtr h = IntPtr.Zero;
-                    var started = DateTime.Now;
-                    while (h == IntPtr.Zero && !p.WaitForExit(200) && (DateTime.Now - started).TotalSeconds < 25)
-                        h = Tools.WindowOf(p);
+                    IntPtr h = WaitForWindow(p, tail);
                     if (h != IntPtr.Zero) { s.Running = true; ui.Post(_ => { Tools.BringToFront(h); OnChanged(); }, null); }
+                    else if (!p.HasExited) { try { p.Kill(); } catch { } }
                     p.WaitForExit();
                     string output;
                     lock (tail) output = string.Join("\n", tail.ToArray());
                     if (h == IntPtr.Zero) Tray.Balloon("USB mirroring failed: " + LastError(output, "no phone found over USB"), ToolTipIcon.Warning);
-                    Tools.StopAdbServerIfOurs(serverWasRunning);
                 }
-                finally { ui.Post(_ => { sessions.Remove("usb"); OnChanged(); }, null); }
+                finally { EndAdb("usb", null); ui.Post(_ => { sessions.Remove("usb"); OnChanged(); }, null); }
             }) { IsBackground = true }.Start();
         }
 

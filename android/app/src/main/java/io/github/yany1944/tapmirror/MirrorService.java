@@ -80,6 +80,9 @@ public class MirrorService extends Service {
         return null;
     }
 
+    /** Longer than the PC's own limits (adb, then scrcpy, each with a second try), so its error comes first. */
+    private static final long CONNECT_MS = 120_000;
+
     private void session() {
         Prefs p = new Prefs(this);
         String error = null;
@@ -138,7 +141,7 @@ public class MirrorService extends Service {
     /** Talks to the PC until the session ends. Throws with a readable message on failure. */
     private void talk(DatagramSocket s, Net.Pc pc, String tap, byte[] start) throws Exception {
         long begun = System.currentTimeMillis();
-        long lastHeard = 0, lastSent = 0;
+        long lastHeard = 0, lastSent = 0, acceptedAt = 0;
         boolean accepted = false;
         byte[] buf = new byte[1500];
         s.setSoTimeout(250);
@@ -164,6 +167,10 @@ public class MirrorService extends Service {
                 if (now - begun > 8000) throw new Exception(getString(R.string.err_pc_no_answer, pc.name));
             } else if (now - lastHeard > 12_000) {
                 throw new Exception(getString(R.string.err_pc_lost, pc.name));
+            } else if (state == CONNECTING && now - acceptedAt > CONNECT_MS) {
+                // the PC answers but never gets to the picture
+                Net.send(s, pc.addr, Net.Msg.build("STOP", "tap", tap));
+                throw new Exception(getString(R.string.err_connect_timeout, pc.name));
             }
 
             Net.Msg m;
@@ -182,6 +189,7 @@ public class MirrorService extends Service {
                     setState(APPROVAL, pc.name);
                     break;
                 case "ACCEPT":
+                    if (!accepted) acceptedAt = now;
                     accepted = true;
                     if (state != MIRRORING) setState(CONNECTING, pc.name);
                     break;

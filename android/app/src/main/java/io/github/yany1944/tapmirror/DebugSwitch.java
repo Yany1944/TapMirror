@@ -4,6 +4,7 @@ import android.content.ContentResolver;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.provider.Settings;
+import android.util.Log;
 
 import java.net.InetSocketAddress;
 import java.net.Socket;
@@ -19,6 +20,7 @@ import java.util.concurrent.TimeUnit;
  */
 final class DebugSwitch {
     static final int ROOT_ADB_PORT = 5555;
+    private static final int SU_SECONDS = 15;
     private static final String ADB = "adb_enabled";
     private static final String ADB_WIFI = "adb_wifi_enabled";
 
@@ -146,12 +148,7 @@ final class DebugSwitch {
 
     static boolean su(String cmd) throws Exception {
         Process p = new ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start();
-        readAll(p.getInputStream());
-        if (!p.waitFor(15, TimeUnit.SECONDS)) {
-            p.destroy();
-            return false;
-        }
-        return p.exitValue() == 0;
+        return finish(p) != null && p.exitValue() == 0;
     }
 
     /** InputStream.readAllBytes exists only from Android 13. */
@@ -164,8 +161,29 @@ final class DebugSwitch {
 
     static String suOutput(String cmd) throws Exception {
         Process p = new ProcessBuilder("su", "-c", cmd).start();
-        String out = new String(readAll(p.getInputStream()));
-        p.waitFor(15, TimeUnit.SECONDS);
-        return out;
+        String out = finish(p);
+        return out == null ? "" : out;
+    }
+
+    /**
+     * The output once the command ended, or null if it hangs. Read on another thread: reading waits for the
+     * end of the output, so a hanging su would otherwise hold the session in "connecting" forever.
+     */
+    static String finish(Process p) throws InterruptedException {
+        java.util.concurrent.FutureTask<byte[]> out = new java.util.concurrent.FutureTask<>(() -> readAll(p.getInputStream()));
+        Thread t = new Thread(out, "su-out");
+        t.setDaemon(true);
+        t.start();
+        if (!p.waitFor(SU_SECONDS, TimeUnit.SECONDS)) {
+            Log.w(Net.TAG, "su didn't finish in " + SU_SECONDS + " s");
+            p.destroyForcibly();
+            return null;
+        }
+        try {
+            return new String(out.get(2, TimeUnit.SECONDS));
+        } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
+            Log.w(Net.TAG, "su output: " + e);
+            return "";
+        }
     }
 }

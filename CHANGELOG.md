@@ -6,6 +6,14 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.6.4] - 2026-12-24
+
+### Fixed
+
+- Mirroring could hang in "Connecting" when it was started again soon after stopping. The ending session disconnected the phone and stopped the adb server under the new one, and scrcpy 5.0.1 then hangs instead of exiting. Now an ending session leaves a newer one alone, and TapMirror notices the failed start at once and connects again. / Трансляция могла зависнуть на «Подключении», если запустить её снова сразу после остановки. Завершающаяся сессия отключала телефон и останавливала сервер adb у новой, а scrcpy 5.0.1 после этого зависает и не закрывается. Теперь старая сессия новую не трогает, а TapMirror сразу замечает неудачный запуск и подключается ещё раз.
+- If a repeated pairing was confirmed only on the PC, the phone kept its old key, and the PC ignored its commands without a word: "Your PC" stayed offline. Now the old key works until the phone uses the new one, and with a key the PC doesn't know the phone asks to pair again. / Если повторное сопряжение подтвердили только на ПК, у телефона оставался старый ключ, и ПК молча пропускал его команды: раздел «Ваш ПК» не подключался. Теперь старый ключ работает, пока телефон не перейдёт на новый, а с незнакомым ПК ключом телефон предлагает выполнить сопряжение заново.
+- The phone no longer waits forever if the root command hangs (limit 15 seconds) or the PC never opens the picture (limit 2 minutes): it shows an error. / Телефон больше не ждёт бесконечно, если зависла команда root (предел 15 секунд) или ПК так и не открыл экран (предел 2 минуты): он показывает ошибку.
+
 ## [0.6.3] - 2026-12-21
 
 ### Changed
@@ -214,7 +222,8 @@ First public version. Tested on one phone and one PC (see "Tested on" in the REA
 
 </details>
 
-[Unreleased]: https://github.com/Yany1944/TapMirror/compare/v0.6.3...HEAD
+[Unreleased]: https://github.com/Yany1944/TapMirror/compare/v0.6.4...HEAD
+[0.6.4]: https://github.com/Yany1944/TapMirror/compare/v0.6.3...v0.6.4
 [0.6.3]: https://github.com/Yany1944/TapMirror/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/Yany1944/TapMirror/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/Yany1944/TapMirror/compare/v0.6.0...v0.6.1

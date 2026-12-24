@@ -27,6 +27,11 @@ namespace TapMirror
         class Phone
         {
             public Crypto.Keys Keys;
+            /// <summary>The same phone with its key from before the last pairing, until it uses the new one.</summary>
+            public Phone Old;
+            /// <summary>The old key right after it was dropped: repeats sealed with it may still be on the way.</summary>
+            public Crypto.Keys Retired;
+            public DateTime RetiredAt;
             public long LastSeq;
             // The latest answers, sent again if the phone repeats a command because its answer got lost. A repeat
             // may come another way (local network, then the router) and after other commands, so not only the last.
@@ -228,11 +233,10 @@ namespace TapMirror
                 for (int i = 0; i < 3; i++) Server.Send(p.Via, p.From, "PAIRNO", "id", id, "c", p.Commit);
                 return;
             }
-            lock (Config.Keys) Config.Keys[id] = Crypto.B64(p.Secret);
+            SetKey(id, Crypto.B64(p.Secret));
             Config.Allowed[id] = p.Name;
             Config.Blocked.Remove(id);
             Config.Save();
-            Forget(id);
             Log.Write("paired " + p.Name);
             SendPairOk(p);
             Tray.Balloon("Paired with " + p.Name + ". It can now control this PC (tray menu → Phones to remove it).", ToolTipIcon.Info);
@@ -260,9 +264,70 @@ namespace TapMirror
                 byte[] s = Crypto.UnB64(secret);
                 if (s == null) return null;
                 ph = new Phone { Keys = Crypto.Derive(s) };
+                lock (Config.Keys) if (!Config.OldKeys.TryGetValue(id, out secret)) secret = null;
+                s = secret == null ? null : Crypto.UnB64(secret);
+                if (s != null) ph.Old = new Phone { Keys = Crypto.Derive(s) };
                 phones[id] = ph;
                 return ph;
             }
+        }
+
+        /// <summary>
+        /// Opens a sealed message with the phone's key, or with the one from before the last pairing.
+        /// ph becomes the one whose key fits. Null if neither does.
+        /// </summary>
+        static byte[] Open(ref Phone ph, byte[] data)
+        {
+            if (data == null) return null;
+            byte[] plain = Crypto.Open(ph.Keys, data);
+            if (plain != null) return plain;
+            Phone old = ph.Old;
+            plain = old == null ? null : Crypto.Open(old.Keys, data);
+            if (plain != null) ph = old;
+            return plain;
+        }
+
+        /// <summary>
+        /// A late repeat from just before the phone switched to its new key. It gets no answer: "pair again"
+        /// would make the phone forget the new key.
+        /// </summary>
+        static bool LateRepeat(Phone ph, byte[] data)
+        {
+            Crypto.Keys k = ph.Retired;
+            return k != null && DateTime.UtcNow - ph.RetiredAt < TimeSpan.FromSeconds(15) && Crypto.Open(k, data) != null;
+        }
+
+        /// <summary>
+        /// Saves the key of a new pairing. The phone takes it only when the user confirms the code there too;
+        /// if that doesn't happen it goes on with the old key, so that one works until the new one is used.
+        /// </summary>
+        static void SetKey(string id, string secret)
+        {
+            lock (phoneLock)
+            {
+                Phone was = PhoneOf(id);
+                lock (Config.Keys)
+                {
+                    string cur;
+                    // an old key that is still there is the one the phone really uses: keep that one
+                    if (Config.Keys.TryGetValue(id, out cur) && cur != secret && !Config.OldKeys.ContainsKey(id)) Config.OldKeys[id] = cur;
+                    Config.Keys[id] = secret;
+                }
+                phones.Remove(id);
+                Phone now = PhoneOf(id);
+                // not a fresh one: it remembers the numbers it has seen, so old commands can't be replayed
+                if (was != null && now != null && now.Old != null) now.Old = was.Old ?? was;
+            }
+        }
+
+        /// <summary>The phone used its new key: the old one is over.</summary>
+        static void DropOldKey(string id, Phone ph)
+        {
+            ph.RetiredAt = DateTime.UtcNow;
+            ph.Retired = ph.Old.Keys;
+            ph.Old = null;
+            lock (Config.Keys) Config.OldKeys.Remove(id);
+            ui.Post(_ => Config.Save(), null);
         }
 
         static void Work()
@@ -284,8 +349,12 @@ namespace TapMirror
             Phone ph = PhoneOf(m["id"]);
             if (ph == null) return From.UnknownPhone;
             byte[] data = Crypto.UnB64(m["d"]);
-            return data != null && Crypto.Open(ph.Keys, data) != null ? From.Paired : From.Nobody;
+            if (data == null) return From.Nobody;
+            if (Open(ref ph, data) != null) return From.Paired;
+            return LateRepeat(ph, data) ? From.Nobody : From.UnknownPhone; // another key: it has to pair again
         }
+
+        static DateTime badKeyLogged;
 
         static void OnSealed(Msg m)
         {
@@ -297,8 +366,24 @@ namespace TapMirror
                 Server.Send(m.Via, m.From, "UNPAIRED", "pc", Config.PcId);
                 return;
             }
-            byte[] plain = Crypto.Open(ph.Keys, Crypto.UnB64(m["d"]));
-            if (plain == null) return;
+            byte[] data = Crypto.UnB64(m["d"]);
+            if (data == null) return;
+            Phone current = ph;
+            byte[] plain = Open(ref ph, data);
+            if (plain == null)
+            {
+                if (LateRepeat(ph, data)) return;
+                // Sealed with a key this PC doesn't have. Without an answer the phone would try forever and
+                // show "connecting"; so it hears that it has to pair again.
+                if (DateTime.UtcNow - badKeyLogged > TimeSpan.FromMinutes(1))
+                {
+                    badKeyLogged = DateTime.UtcNow;
+                    Log.Write("commands from " + m.From.Address + " have another key: asking it to pair again");
+                }
+                Server.Send(m.Via, m.From, "UNPAIRED", "pc", Config.PcId);
+                return;
+            }
+            if (ph == current && ph.Old != null) DropOldKey(id, ph);
             Msg c = Msg.Parse(plain, m.From);
             if (c == null) return;
             long seq;
