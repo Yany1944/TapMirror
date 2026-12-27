@@ -178,6 +178,7 @@ namespace TapMirror
                 if (m.Type == "HELLO")
                 {
                     Log.Write("HELLO from " + from + " (" + m["name"] + ")");
+                    Tray.PhoneVersion(m["v"]);
                     // ctl=1: this PC takes remote control commands (pairing, SEC); boot and mac are for them
                     Send(sock, from, "HI", "pc", Config.PcId, "name", Environment.MachineName,
                          "ctl", "1", "boot", Remote.Boot, "mac", Remote.Macs(),

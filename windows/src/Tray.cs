@@ -93,6 +93,20 @@ namespace TapMirror
             if (restartWith != null) Updater.Restart(restartWith);
         }
 
+        static DateTime askedForPhone = DateTime.MinValue;
+
+        /// <summary>
+        /// A phone with a newer TapMirror was updated first: look for the update now, not at the next daily check.
+        /// Without it the phone's new features silently don't work.
+        /// </summary>
+        public static void PhoneVersion(string v)
+        {
+            if (!Config.CheckUpdates || updating || !Updater.IsNewer(v) || (DateTime.Now - askedForPhone).TotalHours < 1) return;
+            askedForPhone = DateTime.Now;
+            Log.Write("the phone has TapMirror " + v + ", this PC " + Diag.Version);
+            new Thread(() => CheckUpdates(false)) { IsBackground = true }.Start();
+        }
+
         static void CheckUpdates(bool manual)
         {
             try

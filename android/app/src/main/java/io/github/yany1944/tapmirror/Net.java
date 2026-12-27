@@ -169,7 +169,7 @@ final class Net {
             }
         }
         first.add(new InetSocketAddress(InetAddress.getByName("255.255.255.255"), PC_PORT));
-        byte[] hello = Msg.build("HELLO", "id", phoneId, "name", Build.MODEL);
+        byte[] hello = Msg.build("HELLO", "id", phoneId, "name", Build.MODEL, "v", Updater.currentVersion(c));
 
         Map<String, Pc> found = new LinkedHashMap<>();
         byte[] buf = new byte[1500];

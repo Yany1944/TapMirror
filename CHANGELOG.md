@@ -6,6 +6,16 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-27
+
+### Changed
+
+- With a cable connected, Auto no longer goes over Wi-Fi silently: the phone says why the cable isn't used, for example that TapMirror on the PC is too old. A PC with an older TapMirror than the phone offers its update at once, not at the next daily check. / Если кабель подключён, «Авто» больше не уходит на Wi-Fi молча: телефон пишет, почему не по кабелю, например что TapMirror на ПК слишком старый. ПК, на котором TapMirror старее, чем на телефоне, сразу предлагает обновиться, а не ждёт ежедневной проверки.
+
+### Fixed
+
+- Auto could choose Wi-Fi with the cable connected if you started again right after mirroring over Wi-Fi with root: USB is gone for a moment then, and now the phone waits for it. / «Авто» могло выбрать Wi-Fi при подключённом кабеле, если начать заново сразу после трансляции по Wi-Fi с root: USB в этот момент ненадолго пропадает, и теперь телефон его ждёт.
+
 ## [0.7.0] - 2026-12-27
 
 ### Added
@@ -228,7 +238,8 @@ First public version. Tested on one phone and one PC (see "Tested on" in the REA
 
 </details>
 
-[Unreleased]: https://github.com/Yany1944/TapMirror/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/Yany1944/TapMirror/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/Yany1944/TapMirror/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/Yany1944/TapMirror/compare/v0.6.4...v0.7.0
 [0.6.4]: https://github.com/Yany1944/TapMirror/compare/v0.6.3...v0.6.4
 [0.6.3]: https://github.com/Yany1944/TapMirror/compare/v0.6.2...v0.6.3

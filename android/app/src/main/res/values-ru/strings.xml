@@ -21,6 +21,7 @@
 
     <string name="err_title">Трансляция остановлена</string>
     <string name="err_no_wifi">Wi-Fi выключен. Телефон и ПК должны быть в одной сети.</string>
+    <string name="st_not_cable">По Wi-Fi, а не по кабелю. %1$s</string>
     <string name="err_no_wifi_cable">Wi-Fi выключен. С кабелем он тоже нужен: по нему телефон находит ПК. Без Wi-Fi начните с ПК: меню трея → «Mirror over USB».</string>
     <string name="err_no_cable">Кабель к компьютеру не подключён. Подключите телефон к %1$s или выберите «Авто» или «Только Wi-Fi».</string>
     <string name="err_usb_debugging">Включите «Отладку по USB» в параметрах разработчика или настройте доступ к отладке в настройках.</string>

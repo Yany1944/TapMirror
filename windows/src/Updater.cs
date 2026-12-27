@@ -43,6 +43,13 @@ namespace TapMirror
             return newer;
         }
 
+        /// <summary>True if v is a version newer than this exe.</summary>
+        public static bool IsNewer(string v)
+        {
+            Version other = Parse(v ?? ""), current = Parse(Diag.Version);
+            return other != null && current != null && other > current;
+        }
+
         static Version Parse(string v)
         {
             v = v.Trim().TrimStart('v', 'V');

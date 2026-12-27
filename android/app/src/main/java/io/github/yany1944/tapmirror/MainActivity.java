@@ -558,7 +558,8 @@ public class MainActivity extends Activity {
                 break;
             case MirrorService.MIRRORING:
                 status.setText(getString(MirrorService.cable ? R.string.st_mirroring_cable : R.string.st_mirroring, d));
-                subText = p.video() ? getString(R.string.st_mirroring_sub) : getString(R.string.notif_no_video);
+                subText = !MirrorService.notCable.isEmpty() ? getString(R.string.st_not_cable, MirrorService.notCable)
+                        : p.video() ? getString(R.string.st_mirroring_sub) : getString(R.string.notif_no_video);
                 active = true;
                 break;
             default:

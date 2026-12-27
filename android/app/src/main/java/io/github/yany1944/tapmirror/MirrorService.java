@@ -35,6 +35,8 @@ public class MirrorService extends Service {
 
     /** The picture goes over the cable. */
     static volatile boolean cable;
+    /** Why it goes over Wi-Fi although a cable is connected, or empty. */
+    static volatile String notCable = "";
 
     private static final String ACTION_START = "start";
     private static final String ACTION_STOP = "stop";
@@ -91,12 +93,13 @@ public class MirrorService extends Service {
         String error = null;
         DatagramSocket s = null;
         try {
+            notCable = "";
             setState(SEARCHING, "");
             Network wifi = Net.wifi(this);
             boolean cableOnly = Prefs.LINK_USB.equals(p.link());
-            boolean plugged = !Prefs.LINK_WIFI.equals(p.link()) && Cable.connected(this);
+            boolean wantCable = !Prefs.LINK_WIFI.equals(p.link());
             // the cable carries only the picture: the phone and the PC still talk over the network
-            if (wifi == null) throw new Exception(getString(plugged ? R.string.err_no_wifi_cable : R.string.err_no_wifi));
+            if (wifi == null) throw new Exception(getString(wantCable && Cable.connected(this) ? R.string.err_no_wifi_cable : R.string.err_no_wifi));
             s = Net.openSocket(wifi);
 
             List<Net.Pc> pcs = Net.discover(this, s, wifi, p.phoneId(), p.pcIp());
@@ -110,14 +113,17 @@ public class MirrorService extends Service {
             setState(CONNECTING, pc.name);
 
             if (p.screenOff()) keepAwake();
+            boolean plugged = wantCable && Cable.settled(this);
+            if (stopRequested) return;
+            if (plugged && !cableOnly && !pc.usb) notCable = getString(R.string.err_usb_old_pc, pc.name);
             if (cableOnly || plugged && pc.usb) {
                 if (overCable(s, pc, p, cableOnly)) return;
                 if (stopRequested) return;
-                Log.i(Net.TAG, "not over the cable, going on over Wi-Fi");
                 DebugSwitch.disable(this, p);
                 setState(CONNECTING, pc.name);
             }
 
+            if (!notCable.isEmpty()) Log.i(Net.TAG, "over Wi-Fi, not over the cable: " + notCable);
             String mode = DebugSwitch.pickMode(this, p);
             if (mode == null) throw new Exception(getString(plugged ? R.string.err_usb_debugging : R.string.err_not_set_up));
             int port = DebugSwitch.enable(this, p, mode);
@@ -161,6 +167,7 @@ public class MirrorService extends Service {
             if (!Cable.connected(this)) throw new Exception(getString(R.string.err_no_cable, pc.name));
             if (!debugging) throw new Exception(getString(R.string.err_usb_debugging));
         } else if (!debugging) {
+            notCable = getString(R.string.err_usb_debugging);
             return false;
         }
         if (stopRequested) return true;
@@ -171,7 +178,7 @@ public class MirrorService extends Service {
             return true;
         } catch (NotOnCable e) {
             if (only) throw e;
-            Log.i(Net.TAG, e.getMessage());
+            notCable = e.getMessage();
             cable = false;
             return false;
         }
@@ -308,6 +315,7 @@ public class MirrorService extends Service {
             default:
                 title = getString(R.string.st_searching);
         }
+        if (state == MIRRORING && !notCable.isEmpty()) text = getString(R.string.st_not_cable, notCable);
         if (text == null && !p.video()) {
             text = getString(R.string.notif_no_video);
         }

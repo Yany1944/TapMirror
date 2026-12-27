@@ -24,6 +24,7 @@
     <!-- errors -->
     <string name="err_title">Mirroring stopped</string>
     <string name="err_no_wifi">Wi-Fi is off. The phone and the PC need the same network.</string>
+    <string name="st_not_cable">Over Wi-Fi, not the cable. %1$s</string>
     <string name="err_no_wifi_cable">Wi-Fi is off. With a cable it is still needed to find the PC. Without Wi-Fi start from the PC: tray menu → \"Mirror over USB\".</string>
     <string name="err_no_cable">No cable to a computer. Connect the phone to %1$s, or choose Auto or Wi-Fi.</string>
     <string name="err_usb_debugging">Turn on \"USB debugging\" in Developer options, or set up debugging access in Settings.</string>
