@@ -263,6 +263,8 @@ public class MirrorService extends Service {
                     if ("none".equals(m.get("state"))) return;
                     break;
                 case "ENDED":
+                    // the cable was pulled out: that ends it (TapMirror 0.7.0 and 0.7.1 on the PC say "nousb")
+                    if (state == MIRRORING && "nousb".equals(m.get("code"))) return;
                     if ("error".equals(m.get("reason"))) {
                         if ("nousb".equals(m.get("code"))) throw new NotOnCable(getString(R.string.err_usb_not_seen, pc.name));
                         if ("usbauth".equals(m.get("code"))) throw new NotOnCable(getString(R.string.err_usb_auth));

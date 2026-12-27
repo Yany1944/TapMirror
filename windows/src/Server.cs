@@ -398,7 +398,7 @@ namespace TapMirror
                 if (cable)
                 {
                     bool gone = false;
-                    for (int i = 0; i < 4; i++)
+                    for (int i = 0; i < 2; i++)
                     {
                         bool asking;
                         serial = Tools.FindUsb(ip, s.Name, cableOnly ? 12000 : 7000, cableOnly ? 60000 : 20000, over, RestartAdb, out asking);
@@ -412,8 +412,7 @@ namespace TapMirror
                         Log.Write("phone on the cable: " + serial);
                         error = RunScrcpy(s, serial, out gone);
                         if (!gone || over()) break;
-                        Log.Write("the phone went off the cable, looking for it again");
-                        if (error == null) error = "the phone went off the cable.";
+                        Log.Write("scrcpy lost the phone while starting, looking for it again");
                     }
                     if (over()) error = null;
                     else if (gone) code = "nousb";
@@ -532,11 +531,9 @@ namespace TapMirror
             string output;
             lock (tail) output = string.Join("\n", tail.ToArray());
             Log.Write("scrcpy " + args + " exited " + p.ExitCode + "\n" + output);
-            // scrcpy exits with 2 when the phone disconnects. Over Wi-Fi that's how a session ends when the
-            // phone turns adb off; over the cable it was pulled out or slipped, and there may be another way.
-            lost = h != IntPtr.Zero ? p.ExitCode == 2 && s.Request["link"].StartsWith("usb") :
-                output.Contains("Could not find any ADB device") || output.Contains("Could not find ADB device") ||
-                Regex.IsMatch(output, "device '[^']*' not found");
+            // only while starting: a phone that disconnects later (the cable was pulled out) ends the session
+            lost = h == IntPtr.Zero && (output.Contains("Could not find any ADB device") ||
+                output.Contains("Could not find ADB device") || Regex.IsMatch(output, "device '[^']*' not found"));
             if (s.StopRequested || s.Replaced) return null;
             if (h == IntPtr.Zero) return LastError(output, "scrcpy didn't open a window");
             // closed by the user, or the phone stopped (that also ends scrcpy): both are normal ends

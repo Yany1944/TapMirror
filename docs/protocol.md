@@ -30,7 +30,7 @@ The phone repeats `START` every 1.5 s until it gets an answer. The PC treats a r
 
 ### Over a cable (0.7+)
 
-With `link=usb` or `link=usb-only` in `START` the picture goes over the USB cable; the messages still go over the network. The phone sends it if its cable goes to a computer and the PC said `usb=1`, and turns on USB debugging instead of adb over the network. The PC looks through `adb devices` for the phone on USB that has the address the `START` came from (or, behind a VPN, the only one of the model in `name`). It waits up to 7 s for the phone to appear and 20 s for its user to allow USB debugging; with `usb-only` 12 s and 60 s. If that fails it sends `ENDED` with `nousb` or `usbauth`. If the phone goes off the cable while mirroring, the PC looks for it again the same way before it gives up. After `link=usb` the phone then sends a new `START` with `link=wifi`; after `usb-only` it shows the error.
+With `link=usb` or `link=usb-only` in `START` the picture goes over the USB cable; the messages still go over the network. The phone sends it if its cable goes to a computer and the PC said `usb=1`, and turns on USB debugging instead of adb over the network. The PC looks through `adb devices` for the phone on USB that has the address the `START` came from (or, behind a VPN, the only one of the model in `name`). It waits up to 7 s for the phone to appear and 20 s for its user to allow USB debugging; with `usb-only` 12 s and 60 s. If that fails it sends `ENDED` with `nousb` or `usbauth`. After `link=usb` the phone then sends a new `START` with `link=wifi`; after `usb-only` it shows the error. If the phone goes off the cable while mirroring, the session ends with `closed`; neither side starts it again.
 
 ### START options
 

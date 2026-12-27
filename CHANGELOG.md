@@ -6,6 +6,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-27
+
+### Changed
+
+- Pulling the cable out ends mirroring. It no longer starts again by itself, over the cable or over Wi-Fi. / Если отключить кабель, трансляция заканчивается. Сама она больше не запускается заново ни по кабелю, ни по Wi-Fi.
+
 ## [0.7.1] - 2026-12-27
 
 ### Changed
@@ -238,7 +244,8 @@ First public version. Tested on one phone and one PC (see "Tested on" in the REA
 
 </details>
 
-[Unreleased]: https://github.com/Yany1944/TapMirror/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/Yany1944/TapMirror/compare/v0.7.2...HEAD
+[0.7.2]: https://github.com/Yany1944/TapMirror/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/Yany1944/TapMirror/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/Yany1944/TapMirror/compare/v0.6.4...v0.7.0
 [0.6.4]: https://github.com/Yany1944/TapMirror/compare/v0.6.3...v0.6.4
