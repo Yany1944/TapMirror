@@ -17,9 +17,12 @@ import java.util.concurrent.TimeUnit;
  * Wireless mode (no root): Android's Wireless debugging, switched through
  * WRITE_SECURE_SETTINGS, which the PC grants once over adb. Its port is random,
  * so the PC finds it over mDNS.
+ * Cable: only USB debugging, which may already be on; nothing listens on the network.
  */
 final class DebugSwitch {
     static final int ROOT_ADB_PORT = 5555;
+    /** Session mode only, not a setting: USB debugging was turned on for the cable. */
+    private static final String MODE_USB = "usb";
     private static final int SU_SECONDS = 15;
     private static final String ADB = "adb_enabled";
     private static final String ADB_WIFI = "adb_wifi_enabled";
@@ -91,6 +94,26 @@ final class DebugSwitch {
         return 0;
     }
 
+    /**
+     * Turns USB debugging on for a session over the cable. False if it's off and this app may not turn it on.
+     * Nothing needs to be set up if the user has it on anyway.
+     */
+    static boolean enableUsb(Context c, Prefs p) throws Exception {
+        boolean on = Cable.debugging(c);
+        if (on && Prefs.AFTER_RESTORE.equals(p.after())) return true; // nothing to change or to put back
+        if (!hasSecureSettings(c) && (Prefs.MODE_WIRELESS.equals(p.mode()) || !checkRoot(p))) return on;
+        if (!p.sp.getBoolean("session_active", false)) saveSession(p, MODE_USB, on ? 1 : 0, -1);
+        if (on) return true;
+        putUsb(c, 1);
+        for (int i = 0; i < 30 && !Cable.debugging(c); i++) Thread.sleep(100);
+        return true;
+    }
+
+    private static void putUsb(Context c, int value) throws Exception {
+        if (hasSecureSettings(c)) Settings.Global.putInt(c.getContentResolver(), ADB, value);
+        else su(put(ADB, value));
+    }
+
     /** Saved before the first change only: after a crash the original values are still there. */
     private static void saveSession(Prefs p, String mode, int adb, int wifi) {
         p.sp.edit()
@@ -108,7 +131,10 @@ final class DebugSwitch {
         int adb = restore ? p.sp.getInt("prev_adb", 0) : 0;
         int wifi = restore ? p.sp.getInt("prev_wifi", 0) : 0;
         try {
-            if (Prefs.MODE_ROOT.equals(p.sp.getString("session_mode", null))) {
+            String mode = p.sp.getString("session_mode", null);
+            if (MODE_USB.equals(mode)) {
+                if (adb != 1) putUsb(c, 0);
+            } else if (Prefs.MODE_ROOT.equals(mode)) {
                 su("(resetprop -d service.adb.tcp.port || setprop service.adb.tcp.port 0) 2>/dev/null"
                         + "; input keyevent 224"
                         + "; " + put(ADB_WIFI, wifi) + "; " + put(ADB, adb)

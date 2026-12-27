@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name" translatable="false">TapMirror</string>
     <string name="tile_label">Mirror to PC</string>
-    <string name="tagline">Your phone on the PC screen in one tap. No cable, low lag.</string>
+    <string name="tagline">Your phone on the PC screen in one tap. Over Wi-Fi or a cable, low lag.</string>
 
     <!-- status -->
     <string name="st_idle">Not mirroring</string>
@@ -11,6 +11,7 @@
     <string name="st_approval">Confirm on %1$s</string>
     <string name="st_approval_text">Allow this phone in the window on the PC.</string>
     <string name="st_mirroring">Mirroring to %1$s</string>
+    <string name="st_mirroring_cable">Mirroring to %1$s by cable</string>
     <string name="st_last_error">Last attempt failed: %1$s</string>
     <string name="start">Start mirroring</string>
     <string name="stop">Stop</string>
@@ -23,6 +24,12 @@
     <!-- errors -->
     <string name="err_title">Mirroring stopped</string>
     <string name="err_no_wifi">Wi-Fi is off. The phone and the PC need the same network.</string>
+    <string name="err_no_wifi_cable">Wi-Fi is off. With a cable it is still needed to find the PC. Without Wi-Fi start from the PC: tray menu → \"Mirror over USB\".</string>
+    <string name="err_no_cable">No cable to a computer. Connect the phone to %1$s, or choose Auto or Wi-Fi.</string>
+    <string name="err_usb_debugging">Turn on \"USB debugging\" in Developer options, or set up debugging access in Settings.</string>
+    <string name="err_usb_not_seen">%1$s doesn\'t see the phone on the cable. Check that the cable carries data and goes to this PC.</string>
+    <string name="err_usb_auth">USB debugging isn\'t allowed for this PC. Start again and tap \"Allow\" on the phone.</string>
+    <string name="err_usb_old_pc">TapMirror on %1$s is too old for mirroring by cable. Update it from its tray menu.</string>
     <string name="err_no_pc">The PC didn\'t answer. Check that TapMirror runs on it and both are on the same Wi-Fi.</string>
     <string name="err_not_set_up">Debugging access isn\'t set up. Set it up in Settings.</string>
     <string name="err_root">Root access was denied.</string>
@@ -109,7 +116,12 @@
     <string name="allow">Allow</string>
 
     <!-- settings -->
-    <string name="settings">Quality</string>
+    <string name="settings">Quality and connection</string>
+    <string name="set_link">Connection</string>
+    <string name="link_auto">Auto</string>
+    <string name="link_wifi">Wi-Fi only</string>
+    <string name="link_usb">Cable only</string>
+    <string name="link_hint">Auto: by cable if it goes to your PC, otherwise over Wi-Fi. Wi-Fi stays on with a cable too: the phone finds the PC through it.</string>
     <string name="set_size">Max resolution</string>
     <string name="set_bitrate">Video bitrate</string>
     <string name="set_fps">Max frame rate</string>

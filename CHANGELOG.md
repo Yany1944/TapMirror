@@ -6,6 +6,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-27
+
+### Added
+
+- Mirroring by cable, started from the phone: "Connection" on the Mirror tab, next to the video codec. Auto uses the cable if it goes to your PC, otherwise Wi-Fi; or choose only Wi-Fi or only the cable. With a cable nothing listens on the network, and with USB debugging already on, neither root nor the special permission is needed. Wi-Fi is still used to find the PC. Update both apps. / Трансляция по кабелю, запускается с телефона: «Подключение» на вкладке «Экран», рядом с видеокодеком. «Авто» использует кабель, если он подключён к вашему ПК, иначе Wi-Fi; можно выбрать только Wi-Fi или только кабель. По кабелю adb не открывается в сеть, а если отладка по USB уже включена, не нужны ни root, ни особое разрешение. Найти ПК по-прежнему помогает Wi-Fi. Обновите оба приложения.
+
 ## [0.6.4] - 2026-12-24
 
 ### Fixed
@@ -222,7 +228,8 @@ First public version. Tested on one phone and one PC (see "Tested on" in the REA
 
 </details>
 
-[Unreleased]: https://github.com/Yany1944/TapMirror/compare/v0.6.4...HEAD
+[Unreleased]: https://github.com/Yany1944/TapMirror/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/Yany1944/TapMirror/compare/v0.6.4...v0.7.0
 [0.6.4]: https://github.com/Yany1944/TapMirror/compare/v0.6.3...v0.6.4
 [0.6.3]: https://github.com/Yany1944/TapMirror/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/Yany1944/TapMirror/compare/v0.6.1...v0.6.2

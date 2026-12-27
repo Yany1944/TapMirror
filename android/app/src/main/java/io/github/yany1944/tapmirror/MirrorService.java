@@ -33,6 +33,9 @@ public class MirrorService extends Service {
     /** PC name during a session; the error text after a failed one. */
     static volatile String detail = "";
 
+    /** The picture goes over the cable. */
+    static volatile boolean cable;
+
     private static final String ACTION_START = "start";
     private static final String ACTION_STOP = "stop";
     private static final int NOTIF_SESSION = 1;
@@ -90,7 +93,10 @@ public class MirrorService extends Service {
         try {
             setState(SEARCHING, "");
             Network wifi = Net.wifi(this);
-            if (wifi == null) throw new Exception(getString(R.string.err_no_wifi));
+            boolean cableOnly = Prefs.LINK_USB.equals(p.link());
+            boolean plugged = !Prefs.LINK_WIFI.equals(p.link()) && Cable.connected(this);
+            // the cable carries only the picture: the phone and the PC still talk over the network
+            if (wifi == null) throw new Exception(getString(plugged ? R.string.err_no_wifi_cable : R.string.err_no_wifi));
             s = Net.openSocket(wifi);
 
             List<Net.Pc> pcs = Net.discover(this, s, wifi, p.phoneId(), p.pcIp());
@@ -103,8 +109,17 @@ public class MirrorService extends Service {
             if (p.pcId() == null || pc == ours) p.setPc(pc);
             setState(CONNECTING, pc.name);
 
+            if (p.screenOff()) keepAwake();
+            if (cableOnly || plugged && pc.usb) {
+                if (overCable(s, pc, p, cableOnly)) return;
+                if (stopRequested) return;
+                Log.i(Net.TAG, "not over the cable, going on over Wi-Fi");
+                DebugSwitch.disable(this, p);
+                setState(CONNECTING, pc.name);
+            }
+
             String mode = DebugSwitch.pickMode(this, p);
-            if (mode == null) throw new Exception(getString(R.string.err_not_set_up));
+            if (mode == null) throw new Exception(getString(plugged ? R.string.err_usb_debugging : R.string.err_not_set_up));
             int port = DebugSwitch.enable(this, p, mode);
             if (stopRequested) return;
             // Wireless debugging has a random port: the phone sees its own mDNS announcement even
@@ -114,16 +129,7 @@ public class MirrorService extends Service {
             Log.i(Net.TAG, "adb port " + port + (tls ? " (Wireless debugging)" : ""));
             if (stopRequested) return;
 
-            String tap = Long.toString(new SecureRandom().nextLong() & Long.MAX_VALUE, 36);
-            byte[] start = Net.Msg.build("START", "id", p.phoneId(), "tap", tap, "name", Build.MODEL,
-                    "adb", String.valueOf(port), "tls", flag(tls), "size", p.maxSize(), "bitrate", p.bitrate(),
-                    "fps", p.maxFps(), "codec", p.codec(), "video", flag(p.video()),
-                    "audio", flag(p.audio()), "screenoff", flag(p.screenOff()),
-                    // awake=0: the phone keeps itself awake (keepAwake), so scrcpy's --stay-awake
-                    // doesn't change the global "Stay awake while charging" setting
-                    "awake", "0");
-            if (p.screenOff()) keepAwake();
-            talk(s, pc, tap, start);
+            request(s, pc, p, "wifi", port, tls);
         } catch (Exception e) {
             Log.w(Net.TAG, "session failed", e);
             error = e.getMessage() != null ? e.getMessage() : e.toString();
@@ -134,8 +140,54 @@ public class MirrorService extends Service {
             DebugSwitch.disable(this, p);
             if (error != null) showError(error);
             detail = error != null ? error : "";
+            cable = false;
             finishService();
         }
+    }
+
+    /** The PC doesn't see this phone on the cable, or may not use it. */
+    private static final class NotOnCable extends Exception {
+        NotOnCable(String msg) { super(msg); }
+    }
+
+    /** Mirrors over the cable. False if that can't be and Wi-Fi may be tried instead. */
+    private boolean overCable(DatagramSocket s, Net.Pc pc, Prefs p, boolean only) throws Exception {
+        if (!pc.usb) throw new Exception(getString(R.string.err_usb_old_pc, pc.name));
+        boolean debugging = DebugSwitch.enableUsb(this, p);
+        if (only) {
+            // some phones say "connected" only once there is something to connect to
+            for (int i = 0; i < 20 && !Cable.connected(this) && !stopRequested; i++) Thread.sleep(100);
+            if (stopRequested) return true;
+            if (!Cable.connected(this)) throw new Exception(getString(R.string.err_no_cable, pc.name));
+            if (!debugging) throw new Exception(getString(R.string.err_usb_debugging));
+        } else if (!debugging) {
+            return false;
+        }
+        if (stopRequested) return true;
+        Log.i(Net.TAG, "over the cable");
+        cable = true;
+        try {
+            request(s, pc, p, only ? "usb-only" : "usb", 0, false);
+            return true;
+        } catch (NotOnCable e) {
+            if (only) throw e;
+            Log.i(Net.TAG, e.getMessage());
+            cable = false;
+            return false;
+        }
+    }
+
+    /** Asks the PC to start and stays in touch until the session ends. link: usb, usb-only or wifi. */
+    private void request(DatagramSocket s, Net.Pc pc, Prefs p, String link, int port, boolean tls) throws Exception {
+        String tap = Long.toString(new SecureRandom().nextLong() & Long.MAX_VALUE, 36);
+        byte[] start = Net.Msg.build("START", "id", p.phoneId(), "tap", tap, "name", Build.MODEL,
+                "link", link, "adb", String.valueOf(port), "tls", flag(tls), "size", p.maxSize(), "bitrate", p.bitrate(),
+                "fps", p.maxFps(), "codec", p.codec(), "video", flag(p.video()),
+                "audio", flag(p.audio()), "screenoff", flag(p.screenOff()),
+                // awake=0: the phone keeps itself awake (keepAwake), so scrcpy's --stay-awake
+                // doesn't change the global "Stay awake while charging" setting
+                "awake", "0");
+        talk(s, pc, tap, start);
     }
 
     /** Talks to the PC until the session ends. Throws with a readable message on failure. */
@@ -205,6 +257,8 @@ public class MirrorService extends Service {
                     break;
                 case "ENDED":
                     if ("error".equals(m.get("reason"))) {
+                        if ("nousb".equals(m.get("code"))) throw new NotOnCable(getString(R.string.err_usb_not_seen, pc.name));
+                        if ("usbauth".equals(m.get("code"))) throw new NotOnCable(getString(R.string.err_usb_auth));
                         if ("pair".equals(m.get("code"))) throw new Exception(getString(R.string.err_adb_pair, pc.name));
                         throw new Exception(getString(R.string.err_pc_failed, m.get("msg")));
                     }
@@ -249,7 +303,7 @@ public class MirrorService extends Service {
                 text = getString(R.string.st_approval_text);
                 break;
             case MIRRORING:
-                title = getString(R.string.st_mirroring, detail);
+                title = getString(cable ? R.string.st_mirroring_cable : R.string.st_mirroring, detail);
                 break;
             default:
                 title = getString(R.string.st_searching);

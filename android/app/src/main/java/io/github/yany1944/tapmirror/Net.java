@@ -104,6 +104,8 @@ final class Net {
         final InetSocketAddress addr;
         /** Remote control: supported (TapMirror 0.2+), the PC's start id, its MACs for Wake-on-LAN. */
         boolean ctl;
+        /** Can mirror over the cable (TapMirror 0.7+). */
+        boolean usb;
         String boot = "", macs = "";
 
         Pc(String id, String name, InetSocketAddress addr) {
@@ -199,6 +201,7 @@ final class Net {
                     Log.i(TAG, "PC " + m.get("name") + " at " + m.from);
                     Pc pc = new Pc(m.get("pc"), m.get("name"), m.from);
                     pc.ctl = "1".equals(m.get("ctl"));
+                    pc.usb = "1".equals(m.get("usb"));
                     pc.boot = m.get("boot");
                     pc.macs = m.get("mac");
                     found.put(m.get("pc"), pc);

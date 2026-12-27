@@ -58,6 +58,17 @@
         <item>av1</item>
     </string-array>
 
+    <string-array name="link_entries">
+        <item>@string/link_auto</item>
+        <item>@string/link_wifi</item>
+        <item>@string/link_usb</item>
+    </string-array>
+    <string-array name="link_values" translatable="false">
+        <item>auto</item>
+        <item>wifi</item>
+        <item>usb</item>
+    </string-array>
+
     <string-array name="mode_entries">
         <item>@string/mode_auto</item>
         <item>@string/mode_root</item>

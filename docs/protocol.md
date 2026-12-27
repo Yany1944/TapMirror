@@ -13,13 +13,13 @@ Values are URL-encoded (`+` or `%20` for a space). Unknown keys are ignored, so 
 | From | Type | Keys | Meaning |
 |---|---|---|---|
 | phone → broadcast | `HELLO` | `id`, `name` | Who is there? Sent to the subnet broadcast and 255.255.255.255. |
-| PC → phone | `HI` | `pc`, `name`, `ctl`, `boot`, `mac`, `paired` | Reply to `HELLO`. `pc` is a random id that stays the same for this PC. `ctl=1`: the PC takes remote control commands (0.2+). `boot` is new on every start of TapMirror. `mac`: comma-separated MAC addresses of its wired and Wi-Fi adapters, for Wake-on-LAN. `paired=1`: the PC holds a key for this phone. |
+| PC → phone | `HI` | `pc`, `name`, `ctl`, `boot`, `mac`, `usb`, `paired` | Reply to `HELLO`. `pc` is a random id that stays the same for this PC. `ctl=1`: the PC takes remote control commands (0.2+). `boot` is new on every start of TapMirror. `mac`: comma-separated MAC addresses of its wired and Wi-Fi adapters, for Wake-on-LAN. `usb=1`: the PC can mirror over a cable (0.7+). `paired=1`: the PC holds a key for this phone. |
 | phone → PC | `START` | `id`, `tap`, `name`, `adb`, options | Start mirroring. `tap` is new for every tap of the tile. `adb` is the TCP port of adb on the phone, or `0` if the PC has to find it over mDNS (Wireless debugging). |
 | PC → phone | `WAIT` | `tap` | Unknown phone; the PC is asking its user to allow it. |
 | PC → phone | `ACCEPT` | `tap` | Allowed; the PC is connecting. |
 | PC → phone | `DENY` | `tap` | This phone is blocked on the PC. |
 | PC → phone | `RUNNING` | `tap` | The scrcpy window is open. |
-| PC → phone | `ENDED` | `tap`, `reason` (`closed`/`error`), `msg`, `code` (`pair`: the phone rejected this PC's adb key) | The session is over. Sent 3 times. |
+| PC → phone | `ENDED` | `tap`, `reason` (`closed`/`error`), `msg`, `code` (`pair`: the phone rejected this PC's adb key; `nousb`: the PC doesn't see the phone on the cable; `usbauth`: the phone's user didn't allow USB debugging) | The session is over. Sent 3 times. |
 | phone → PC | `PING` | `tap` | Every 3 s while a session runs. |
 | PC → phone | `PONG` | `tap`, `state` (`connecting`/`running`/`none`) | `none` means the PC has no such session. |
 | phone → PC | `STOP` | `tap` | The user stopped from the phone. |
@@ -27,6 +27,10 @@ Values are URL-encoded (`+` or `%20` for a space). Unknown keys are ignored, so 
 The PC answers a unicast message from the address it was sent to (it has one socket per local address), because a VPN on the phone drops answers from any other address. Answers to broadcasts can't pass such a VPN at all, so behind one the phone needs the PC's address: the last one it saw, one typed in by the user, or a sweep of the local /24.
 
 The phone repeats `START` every 1.5 s until it gets an answer. The PC treats a repeated `START` with the same `tap` as the same request.
+
+### Over a cable (0.7+)
+
+With `link=usb` or `link=usb-only` in `START` the picture goes over the USB cable; the messages still go over the network. The phone sends it if its cable goes to a computer and the PC said `usb=1`, and turns on USB debugging instead of adb over the network. The PC looks through `adb devices` for the phone on USB that has the address the `START` came from (or, behind a VPN, the only one of the model in `name`). It waits up to 7 s for the phone to appear and 20 s for its user to allow USB debugging; with `usb-only` 12 s and 60 s. If that fails it sends `ENDED` with `nousb` or `usbauth`. After `link=usb` the phone then sends a new `START` with `link=wifi`; after `usb-only` it shows the error.
 
 ### START options
 

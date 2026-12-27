@@ -85,7 +85,16 @@
                 <TextView style="@style/RowLabel" android:text="@string/set_codec" />
                 <Spinner android:id="@+id/spCodec" style="@style/Choice" />
             </LinearLayout>
+            <LinearLayout style="@style/Row">
+                <TextView style="@style/RowLabel" android:text="@string/set_link" />
+                <Spinner android:id="@+id/spLink" style="@style/Choice" />
+            </LinearLayout>
         </LinearLayout>
+        <TextView
+            style="@style/Hint"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:text="@string/link_hint" />
 
         <TextView style="@style/Section" android:text="@string/set_section_av" />
 

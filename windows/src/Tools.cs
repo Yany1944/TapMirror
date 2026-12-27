@@ -142,6 +142,7 @@ namespace TapMirror
         /// </summary>
         public static int AdbServerPort()
         {
+            if (usbPort != 0) return usbPort;
             if (adbPort == OwnAdbPort) return adbPort; // the other server usually comes back: stay apart
             if (adbPort != 0 && (DateTime.Now - adbPortChecked).TotalSeconds < 20) return adbPort;
             adbPortChecked = DateTime.Now;
@@ -156,6 +157,75 @@ namespace TapMirror
             }
             else adbPort = DefaultAdbPort;
             return adbPort;
+        }
+
+        // ---------- a phone on the cable ----------
+
+        // The adb server this thread's cable session uses, when it isn't the one TapMirror chose: only one
+        // server can hold the phone's USB connection, and another program's old one works fine over a cable.
+        [ThreadStatic] static int usbPort;
+
+        /// <summary>The cable session on this thread is over: back to the chosen adb server.</summary>
+        public static void UsbDone() { usbPort = 0; }
+
+        /// <summary>
+        /// The adb serial of the phone that has this address on the network and is also connected to this PC
+        /// by cable, or null. Waits a little: USB debugging may have been turned on just now, and the first
+        /// time the phone asks its user to allow this PC (unauthorized is true if that didn't happen).
+        /// restartAdb is called once if nothing shows up: an adb server can lose a phone on USB for good
+        /// (another adb server took it for a moment, the PC slept) and sees it again only after a restart.
+        /// </summary>
+        public static string FindUsb(string ip, string model, int waitMs, int allowMs, Func<bool> cancelled, Action restartAdb, out bool unauthorized)
+        {
+            bool restarted = false;
+            var sw = Stopwatch.StartNew();
+            while (true)
+            {
+                unauthorized = false;
+                usbPort = 0;
+                if (AdbServerPort() != DefaultAdbPort)
+                {
+                    // the other program's server has the phone; two servers asking for it cut each other off
+                    usbPort = DefaultAdbPort;
+                    if (!AdbServerRunning()) usbPort = 0;
+                }
+                string serial = UsbPhone(ip, model, out unauthorized);
+                if (serial != null) return serial;
+                usbPort = 0;
+                if (cancelled() || sw.ElapsedMilliseconds > (unauthorized ? allowMs : waitMs)) return null;
+                if (!restarted && !unauthorized && sw.ElapsedMilliseconds > 2500)
+                {
+                    restarted = true;
+                    restartAdb();
+                }
+                Thread.Sleep(500);
+            }
+        }
+
+        static string UsbPhone(string ip, string model, out bool asking)
+        {
+            List<string> ready = UsbSerials(Adb("devices", 8000), out asking);
+            foreach (string serial in ready)
+                if (Adb("-s " + serial + " shell ip -o -4 addr show", 4000).Contains(" " + ip + "/")) return serial;
+            // the address differs behind a VPN or a second router: then the model has to do, if only one fits
+            var same = ready.Where(x => Adb("-s " + x + " shell getprop ro.product.model", 4000).Trim() == model).ToList();
+            return same.Count == 1 ? same[0] : null;
+        }
+
+        /// <summary>Phones on USB in the output of "adb devices". asking: one waits for "Allow USB debugging?".</summary>
+        public static List<string> UsbSerials(string devices, out bool asking)
+        {
+            var ready = new List<string>();
+            asking = false;
+            foreach (string line in devices.Split('\n'))
+            {
+                string[] f = line.Trim().Split('\t');
+                // network ones are ip:port or mDNS names
+                if (f.Length < 2 || f[0].Contains(":") || f[0].Contains("._adb") || f[0].StartsWith("emulator-")) continue;
+                if (f[1] == "device") ready.Add(f[0]);
+                else if (f[1] == "unauthorized" || f[1] == "authorizing") asking = true;
+            }
+            return ready;
         }
 
         /// <summary>For adb and scrcpy (which runs adb): talk to the server TapMirror chose.</summary>

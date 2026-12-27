@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="tile_label">Экран на ПК</string>
-    <string name="tagline">Экран телефона на ПК в одно касание. Без кабеля и почти без задержки.</string>
+    <string name="tagline">Экран телефона на ПК в одно касание. По Wi-Fi или кабелю, почти без задержки.</string>
 
     <string name="st_idle">Трансляция выключена</string>
     <string name="st_searching">Ищу ПК…</string>
@@ -9,6 +9,7 @@
     <string name="st_approval">Подтвердите на %1$s</string>
     <string name="st_approval_text">Разрешите телефон в окне на ПК.</string>
     <string name="st_mirroring">Трансляция на %1$s</string>
+    <string name="st_mirroring_cable">Трансляция на %1$s по кабелю</string>
     <string name="st_last_error">Прошлая попытка не удалась: %1$s</string>
     <string name="start">Начать трансляцию</string>
     <string name="stop">Стоп</string>
@@ -20,6 +21,12 @@
 
     <string name="err_title">Трансляция остановлена</string>
     <string name="err_no_wifi">Wi-Fi выключен. Телефон и ПК должны быть в одной сети.</string>
+    <string name="err_no_wifi_cable">Wi-Fi выключен. С кабелем он тоже нужен: по нему телефон находит ПК. Без Wi-Fi начните с ПК: меню трея → «Mirror over USB».</string>
+    <string name="err_no_cable">Кабель к компьютеру не подключён. Подключите телефон к %1$s или выберите «Авто» или «Только Wi-Fi».</string>
+    <string name="err_usb_debugging">Включите «Отладку по USB» в параметрах разработчика или настройте доступ к отладке в настройках.</string>
+    <string name="err_usb_not_seen">%1$s не видит телефон по кабелю. Проверьте, что кабель передаёт данные и подключён к этому ПК.</string>
+    <string name="err_usb_auth">Отладка по USB для этого ПК не разрешена. Начните ещё раз и нажмите «Разрешить» на телефоне.</string>
+    <string name="err_usb_old_pc">TapMirror на %1$s слишком старый для трансляции по кабелю. Обновите его через меню в трее.</string>
     <string name="err_no_pc">ПК не ответил. Проверьте, что на нём запущен TapMirror и оба устройства в одной сети.</string>
     <string name="err_not_set_up">Нет доступа к отладке. Настройте его в настройках.</string>
     <string name="err_root">Root-доступ не выдан.</string>
@@ -101,7 +108,12 @@
     <string name="notif_on">Уведомления: включены</string>
     <string name="allow">Разрешить</string>
 
-    <string name="settings">Качество</string>
+    <string name="settings">Качество и подключение</string>
+    <string name="set_link">Подключение</string>
+    <string name="link_auto">Авто</string>
+    <string name="link_wifi">Только Wi-Fi</string>
+    <string name="link_usb">Только кабель</string>
+    <string name="link_hint">Авто: по кабелю, если он подключён к вашему ПК, иначе по Wi-Fi. Wi-Fi нужен и с кабелем: по нему телефон находит ПК.</string>
     <string name="set_size">Макс. разрешение</string>
     <string name="set_bitrate">Битрейт видео</string>
     <string name="set_fps">Макс. частота кадров</string>

@@ -11,6 +11,10 @@ final class Prefs {
     static final String MODE_ROOT = "root";
     static final String MODE_WIRELESS = "wireless";
 
+    static final String LINK_AUTO = "auto";
+    static final String LINK_WIFI = "wifi";
+    static final String LINK_USB = "usb";
+
     static final String AFTER_RESTORE = "restore";
     static final String AFTER_OFF = "off";
 
@@ -35,6 +39,8 @@ final class Prefs {
     }
 
     String mode() { return sp.getString("mode", MODE_AUTO); }
+    /** What the picture goes over: the cable if there is one, only Wi-Fi, or only the cable. */
+    String link() { return sp.getString("link", LINK_AUTO); }
     String after() { return sp.getString("after", AFTER_RESTORE); }
 
     String pcId() { return sp.getString("pc_id", null); }

@@ -22,8 +22,8 @@ android {
         applicationId = "io.github.yany1944.tapmirror"
         minSdk = 30
         targetSdk = 35
-        versionCode = 17
-        versionName = "0.6.4"
+        versionCode = 18
+        versionName = "0.7.0"
     }
 
     signingConfigs {

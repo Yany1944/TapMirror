@@ -7,6 +7,7 @@ using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -180,6 +181,7 @@ namespace TapMirror
                     // ctl=1: this PC takes remote control commands (pairing, SEC); boot and mac are for them
                     Send(sock, from, "HI", "pc", Config.PcId, "name", Environment.MachineName,
                          "ctl", "1", "boot", Remote.Boot, "mac", Remote.Macs(),
+                         "usb", "1", // takes START with link=usb
                          "paired", Config.HasKey(m["id"]) ? "1" : "0");
                 }
                 else if (m.Type == "SEC")
@@ -370,17 +372,52 @@ namespace TapMirror
             }
         }
 
+        /// <summary>For a cable session that can't find its phone. Only our own server, and only if nothing else uses it.</summary>
+        static void RestartAdb()
+        {
+            lock (adbLock)
+            {
+                // the next adb command starts it again; it stays ours
+                if (adbServerOurs && adbUsers.Count == 1 && Tools.StopAdbServer()) Log.Write("no phone on the cable, restarting adb");
+            }
+        }
+
         static void Run(Session s)
         {
             string ip = s.Phone.Address.ToString();
             string serial = null;
             string error = null, code = "";
+            bool cable = s.Request["link"] == "usb" || s.Request["link"] == "usb-only", cableOnly = s.Request["link"] == "usb-only";
             Func<bool> over = () => s.Replaced || s.StopRequested;
-            Log.Write("session for " + s.Name + " " + ip + " adb port " + s.AdbPort);
+            Log.Write("session for " + s.Name + " " + ip + (cable ? " over the cable" : " adb port " + s.AdbPort));
             BeginAdb(ip);
             try
             {
                 if (Tools.ScrcpyDir() == null) throw new Exception("scrcpy isn't installed on the PC (tray menu → scrcpy).");
+                if (cable)
+                {
+                    bool gone = false;
+                    for (int i = 0; i < 4; i++)
+                    {
+                        bool asking;
+                        serial = Tools.FindUsb(ip, s.Name, cableOnly ? 12000 : 7000, cableOnly ? 60000 : 20000, over, RestartAdb, out asking);
+                        if (over()) return;
+                        if (serial == null)
+                        {
+                            code = asking ? "usbauth" : "nousb";
+                            throw new Exception(asking ? "the phone didn't allow USB debugging for this PC."
+                                                       : "this PC doesn't see the phone on the cable.");
+                        }
+                        Log.Write("phone on the cable: " + serial);
+                        error = RunScrcpy(s, serial, out gone);
+                        if (!gone || over()) break;
+                        Log.Write("the phone went off the cable, looking for it again");
+                        if (error == null) error = "the phone went off the cable.";
+                    }
+                    if (over()) error = null;
+                    else if (gone) code = "nousb";
+                    return;
+                }
                 int port = s.AdbPort;
                 // Wireless debugging: the phone sends its port since 0.6.1 (it sees its own mDNS
                 // announcement when this PC can't); older phones send 0 and the PC looks for it
@@ -446,9 +483,15 @@ namespace TapMirror
                 if (error != null)
                 {
                     Log.Write("session error: " + error);
-                    Tray.Balloon("Mirroring " + s.Name + " failed: " + error, ToolTipIcon.Error);
+                    // code: the phone goes on over Wi-Fi by itself
+                    if (!cable || cableOnly || code == "") Tray.Balloon("Mirroring " + s.Name + " failed: " + error, ToolTipIcon.Error);
                 }
-                EndAdb(ip, serial == null ? (Action)null : () =>
+                if (cable)
+                {
+                    if (serial != null && !s.Replaced && s.Request["screenoff"] == "1") Tools.Adb("-s " + serial + " shell input keyevent 224", 2000);
+                    Tools.UsbDone();
+                }
+                EndAdb(ip, serial == null || cable ? (Action)null : () =>
                 {
                     if (s.Request["screenoff"] == "1") Tools.Adb("-s " + serial + " shell input keyevent 224", 2000);
                     Tools.Adb("disconnect " + serial, 3000);
@@ -488,7 +531,11 @@ namespace TapMirror
             string output;
             lock (tail) output = string.Join("\n", tail.ToArray());
             Log.Write("scrcpy " + args + " exited " + p.ExitCode + "\n" + output);
-            lost = h == IntPtr.Zero && (output.Contains("Could not find any ADB device") || output.Contains("Could not find ADB device"));
+            // scrcpy exits with 2 when the phone disconnects. Over Wi-Fi that's how a session ends when the
+            // phone turns adb off; over the cable it was pulled out or slipped, and there may be another way.
+            lost = h != IntPtr.Zero ? p.ExitCode == 2 && s.Request["link"].StartsWith("usb") :
+                output.Contains("Could not find any ADB device") || output.Contains("Could not find ADB device") ||
+                Regex.IsMatch(output, "device '[^']*' not found");
             if (s.StopRequested || s.Replaced) return null;
             if (h == IntPtr.Zero) return LastError(output, "scrcpy didn't open a window");
             // closed by the user, or the phone stopped (that also ends scrcpy): both are normal ends

@@ -140,6 +140,7 @@ public class MainActivity extends Activity {
         ((TextView) findViewById(R.id.tvCommand)).setText(grantCommand());
 
         spinner(R.id.spMode, R.array.mode_entries, R.array.mode_values, "mode", p.mode());
+        spinner(R.id.spLink, R.array.link_entries, R.array.link_values, "link", p.link());
         spinner(R.id.spSize, R.array.size_entries, R.array.size_values, "max_size", p.maxSize());
         spinner(R.id.spBitrate, R.array.bitrate_entries, R.array.bitrate_values, "bitrate", p.bitrate());
         spinner(R.id.spFps, R.array.fps_entries, R.array.fps_values, "max_fps", p.maxFps());
@@ -556,7 +557,7 @@ public class MainActivity extends Activity {
                 active = true;
                 break;
             case MirrorService.MIRRORING:
-                status.setText(getString(R.string.st_mirroring, d));
+                status.setText(getString(MirrorService.cable ? R.string.st_mirroring_cable : R.string.st_mirroring, d));
                 subText = p.video() ? getString(R.string.st_mirroring_sub) : getString(R.string.notif_no_video);
                 active = true;
                 break;

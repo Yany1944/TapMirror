@@ -6,7 +6,7 @@
 
 <p align="center">
   Your phone's screen on your Windows PC in one tap, and your PC controlled from the phone.<br>
-  Over Wi-Fi: mirroring, touchpad, screen, media and power. Mirroring is built on <a href="https://github.com/Genymobile/scrcpy">scrcpy</a>.
+  Over Wi-Fi: mirroring (also by cable), touchpad, screen, media and power. Mirroring is built on <a href="https://github.com/Genymobile/scrcpy">scrcpy</a>.
 </p>
 
 <p align="center">
@@ -89,7 +89,9 @@ If the window closes, you tap the tile again, the PC goes to sleep or the phone 
 - A Windows 10 or 11 PC (64-bit). It uses the .NET Framework 4.8 that comes with Windows, so there is nothing else to install.
 - Both on the same home network, able to see each other. Guest networks and routers with "AP isolation" or "client isolation" turned on block this.
 - The Media tab needs Windows 10 1809 or newer.
-- For mirroring: either root, or a PC with adb once to grant the no-root permission (the tray app can do it for you over USB or with a pairing code).
+- For mirroring over Wi-Fi: either root, or a PC with adb once to grant the no-root permission (the tray app can do it for you over USB or with a pairing code).
+
+- For mirroring by cable: USB debugging allowed for the PC. Wi-Fi is needed too, the phone finds the PC through it. Without a common network, start from the PC: tray menu → "Mirror over USB".
 
 ## Easy setup with an AI assistant
 
@@ -164,6 +166,7 @@ Mirroring, on the Mirror tab:
 | Video bitrate | 8 Mbps | scrcpy `--video-bit-rate` |
 | Max frame rate | No limit | scrcpy `--max-fps` |
 | Video codec | H.264 | scrcpy `--video-codec` |
+| Connection | Auto | the cable if it goes to your PC, otherwise Wi-Fi; or only one of them |
 | Mirror phone video to the PC | On | scrcpy `--no-video` when off |
 | Play phone audio on the PC | On | scrcpy `--no-audio` when off |
 | Turn the phone screen off | Off | scrcpy `--turn-screen-off`; the phone also stays awake until mirroring ends |
