@@ -34,7 +34,6 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import java.net.DatagramSocket;
 import java.util.Arrays;
 import java.util.List;
 
@@ -319,8 +318,8 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             Network wifi = Net.wifi(this);
             if (wifi != null) {
-                try (DatagramSocket s = Net.openSocket(wifi)) {
-                    Net.Pc pc = p.ourPc(Net.discover(this, s, wifi, p.phoneId(), p.pcIp()));
+                try {
+                    Net.Pc pc = p.ourPc(Net.discover(this, wifi, p.phoneId(), p.pcIp()));
                     if (pc != null) p.setPc(pc);
                 } catch (Exception ignored) {
                 }
@@ -728,8 +727,8 @@ public class MainActivity extends Activity {
             if (wifi == null) {
                 error = getString(R.string.err_no_wifi);
             } else {
-                try (DatagramSocket s = Net.openSocket(wifi)) {
-                    pcs = Net.discover(this, s, wifi, p.phoneId(), knownIp);
+                try {
+                    pcs = Net.discover(this, wifi, p.phoneId(), knownIp);
                 } catch (Exception e) {
                     error = e.toString();
                 }

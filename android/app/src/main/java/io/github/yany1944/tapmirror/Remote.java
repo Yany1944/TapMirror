@@ -18,6 +18,7 @@ import java.security.KeyPair;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -53,6 +54,7 @@ final class Remote {
 
     private DatagramSocket sock;
     private Network boundTo;
+    private String sockIp;
     private long checkedNetAt;
     private Thread receiver;
 
@@ -181,14 +183,18 @@ final class Remote {
 
     private synchronized DatagramSocket socket() throws Exception {
         long now = System.currentTimeMillis();
-        if (sock != null && now - checkedNetAt < 3000) return sock;
+        // a new address needs a new socket: some VPN apps keep sending to the one it was first used for
+        String ip = p.pcIp();
+        boolean sameIp = Objects.equals(ip, sockIp);
+        if (sock != null && sameIp && now - checkedNetAt < 3000) return sock;
         checkedNetAt = now;
         Network wifi = Net.wifi(app);
         if (wifi == null) throw new IllegalStateException(app.getString(R.string.err_no_wifi));
-        if (sock != null && wifi.equals(boundTo)) return sock;
+        if (sock != null && sameIp && wifi.equals(boundTo)) return sock;
         if (sock != null) sock.close();
         sock = Net.openSocket(wifi);
         boundTo = wifi;
+        sockIp = ip;
         DatagramSocket s = sock;
         receiver = new Thread(() -> receive(s), "remote-rx");
         receiver.setDaemon(true);
@@ -488,21 +494,17 @@ final class Remote {
         }
         Network wifi = Net.wifi(app);
         if (wifi == null) return null;
-        try (DatagramSocket ds = Net.openSocket(wifi)) {
-            Net.Pc pc = p.ourPc(Net.discover(app, ds, wifi, p.phoneId(), p.pcIp()));
-            if (pc != null) {
-                String oldIp = p.pcIp();
-                p.setPc(pc);
-                boot = pc.boot;
-                r = call("PING");
-                // anyone can answer a search; the address stays only if our PC answers there, because
-                // the router needs the one from home
-                if (r == null && oldIp != null) p.put("pc_ip", oldIp);
-                if (r != null) saveMacs(r.get("mac"));
-                return r;
-            }
-        }
-        return null;
+        Net.Pc pc = p.ourPc(Net.discover(app, wifi, p.phoneId(), p.pcIp()));
+        if (pc == null) return null;
+        String oldIp = p.pcIp();
+        p.setPc(pc);
+        boot = pc.boot;
+        r = call("PING");
+        // anyone can answer a search; the address stays only if our PC answers there, because
+        // the router needs the one from home
+        if (r == null && oldIp != null) p.put("pc_ip", oldIp);
+        if (r != null) saveMacs(r.get("mac"));
+        return r;
     }
 
     private void saveMacs(String macs) {

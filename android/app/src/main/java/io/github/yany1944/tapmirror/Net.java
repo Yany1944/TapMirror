@@ -9,12 +9,12 @@ import android.net.NetworkCapabilities;
 import android.os.Build;
 import android.util.Log;
 
+import java.io.IOException;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.net.SocketTimeoutException;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -115,6 +115,8 @@ final class Net {
         }
     }
 
+    private static volatile boolean bindRefused;
+
     /** The current Wi-Fi network (not a VPN on top of it), or null. */
     static Network wifi(Context c) {
         ConnectivityManager cm = c.getSystemService(ConnectivityManager.class);
@@ -136,8 +138,11 @@ final class Net {
         DatagramSocket s = new DatagramSocket();
         try {
             wifi.bindSocket(s);
+            bindRefused = false;
         } catch (Exception e) {
-            Log.i(TAG, "can't bind to Wi-Fi (a VPN that can't be bypassed?), using the default route: " + e);
+            // once, not for each of the hundreds of sockets of a search
+            if (!bindRefused) Log.i(TAG, "can't bind to Wi-Fi (a VPN that can't be bypassed?), using the default route: " + e);
+            bindRefused = true;
         }
         s.setBroadcast(true);
         return s;
@@ -151,12 +156,18 @@ final class Net {
         }
     }
 
+    /** Opens a socket for {@link #search}. */
+    interface Opener {
+        DatagramSocket open() throws Exception;
+    }
+
     /**
      * Finds PCs running TapMirror. Asks the last known PC and the broadcast addresses first;
      * if nobody answers in half a second, asks every address of the local /24 one by one
      * (answers to broadcasts don't come back through some VPNs, answers to unicast do).
+     * Talk to the PC through a new socket afterwards, see {@link #search}.
      */
-    static List<Pc> discover(Context c, DatagramSocket s, Network wifi, String phoneId, String lastIp) throws Exception {
+    static List<Pc> discover(Context c, Network wifi, String phoneId, String lastIp) throws Exception {
         List<InetSocketAddress> first = new ArrayList<>();
         List<InetSocketAddress> sweep = new ArrayList<>();
         if (lastIp != null) first.add(new InetSocketAddress(InetAddress.getByName(lastIp), PC_PORT));
@@ -170,48 +181,82 @@ final class Net {
         }
         first.add(new InetSocketAddress(InetAddress.getByName("255.255.255.255"), PC_PORT));
         byte[] hello = Msg.build("HELLO", "id", phoneId, "name", Build.MODEL, "v", Updater.currentVersion(c));
+        return search(() -> openSocket(wifi), first, sweep, hello);
+    }
 
+    /**
+     * Every address gets a socket of its own: some VPN apps send everything from one socket to the
+     * address it was first used for, and drop answers from any other.
+     */
+    static List<Pc> search(Opener opener, List<InetSocketAddress> first, List<InetSocketAddress> sweep,
+                           byte[] hello) throws Exception {
         Map<String, Pc> found = new LinkedHashMap<>();
-        byte[] buf = new byte[1500];
-        long begun = System.currentTimeMillis();
-        long end = begun + 2500;
-        boolean swept = false, resent = false;
-        for (InetSocketAddress a : first) send(s, a, hello);
-        s.setSoTimeout(100);
-        while (System.currentTimeMillis() < end) {
-            long t = System.currentTimeMillis() - begun;
-            if (found.isEmpty() && !swept && t > 500) {
-                Log.i(TAG, "no answer to broadcast, asking " + sweep.size() + " addresses");
-                // paced: a VPN app opens a flow per address and drops most of a sudden burst
-                for (int i = 0; i < sweep.size(); i++) {
-                    send(s, sweep.get(i), hello);
-                    if (i % 8 == 7) Thread.sleep(10);
+        List<DatagramSocket> asked = new ArrayList<>();
+        List<DatagramSocket> swept = new ArrayList<>();
+        try {
+            for (InetSocketAddress a : first) ask(opener, a, hello, asked);
+            long begun = System.currentTimeMillis();
+            boolean resent = false;
+            long end = begun + 500;
+            // a PC usually answers within a few ms; give others a short moment too
+            while (System.currentTimeMillis() < end) {
+                if (hear(asked, found, 10)) end = Math.min(end, System.currentTimeMillis() + 400);
+            }
+            if (!found.isEmpty()) return new ArrayList<>(found.values());
+
+            Log.i(TAG, "no answer to broadcast, asking " + sweep.size() + " addresses");
+            // paced: a VPN app opens a flow per address and drops most of a sudden burst
+            for (int i = 0; i < sweep.size(); i++) {
+                ask(opener, sweep.get(i), hello, swept);
+                if (i % 8 == 7) Thread.sleep(10);
+            }
+            end = System.currentTimeMillis() + 2000;
+            while (System.currentTimeMillis() < end) {
+                boolean heard = hear(asked, found, 10);
+                heard |= hear(swept, found, 1);
+                if (heard) end = Math.min(end, System.currentTimeMillis() + 400);
+                if (found.isEmpty() && !resent && System.currentTimeMillis() - begun > 1200) {
+                    for (int i = 0; i < asked.size(); i++) send(asked.get(i), first.get(i), hello);
+                    resent = true;
                 }
-                swept = true;
             }
-            if (found.isEmpty() && !resent && t > 1200) {
-                for (InetSocketAddress a : first) send(s, a, hello);
-                resent = true;
-            }
-            try {
-                DatagramPacket p = new DatagramPacket(buf, buf.length);
-                s.receive(p);
-                Msg m = Msg.parse(p);
-                if (m != null && "HI".equals(m.type) && !m.get("pc").isEmpty()) {
-                    Log.i(TAG, "PC " + m.get("name") + " at " + m.from);
-                    Pc pc = new Pc(m.get("pc"), m.get("name"), m.from);
-                    pc.ctl = "1".equals(m.get("ctl"));
-                    pc.usb = "1".equals(m.get("usb"));
-                    pc.boot = m.get("boot");
-                    pc.macs = m.get("mac");
-                    found.put(m.get("pc"), pc);
-                    // a PC usually answers within a few ms; give others a short moment too
-                    end = Math.min(end, System.currentTimeMillis() + 400);
-                }
-            } catch (SocketTimeoutException ignored) {
-            }
+            return new ArrayList<>(found.values());
+        } finally {
+            for (DatagramSocket s : asked) s.close();
+            for (DatagramSocket s : swept) s.close();
         }
-        return new ArrayList<>(found.values());
+    }
+
+    private static void ask(Opener opener, InetSocketAddress to, byte[] hello, List<DatagramSocket> sockets) throws Exception {
+        DatagramSocket s = opener.open();
+        sockets.add(s);
+        send(s, to, hello);
+    }
+
+    /** Takes one waiting answer from each socket, waiting up to {@code ms} for it. True if a PC answered. */
+    private static boolean hear(List<DatagramSocket> sockets, Map<String, Pc> found, int ms) throws Exception {
+        boolean heard = false;
+        byte[] buf = new byte[1500];
+        for (DatagramSocket s : sockets) {
+            s.setSoTimeout(ms);
+            DatagramPacket p = new DatagramPacket(buf, buf.length);
+            try {
+                s.receive(p);
+            } catch (IOException ignored) {
+                continue; // nothing yet, or nobody at that address
+            }
+            Msg m = Msg.parse(p);
+            if (m == null || !"HI".equals(m.type) || m.get("pc").isEmpty()) continue;
+            Log.i(TAG, "PC " + m.get("name") + " at " + m.from);
+            Pc pc = new Pc(m.get("pc"), m.get("name"), m.from);
+            pc.ctl = "1".equals(m.get("ctl"));
+            pc.usb = "1".equals(m.get("usb"));
+            pc.boot = m.get("boot");
+            pc.macs = m.get("mac");
+            found.put(m.get("pc"), pc);
+            heard = true;
+        }
+        return heard;
     }
 
     private static int toInt(InetAddress a) {

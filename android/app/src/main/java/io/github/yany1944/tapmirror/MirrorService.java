@@ -100,9 +100,8 @@ public class MirrorService extends Service {
             boolean wantCable = !Prefs.LINK_WIFI.equals(p.link());
             // the cable carries only the picture: the phone and the PC still talk over the network
             if (wifi == null) throw new Exception(getString(wantCable && Cable.connected(this) ? R.string.err_no_wifi_cable : R.string.err_no_wifi));
-            s = Net.openSocket(wifi);
 
-            List<Net.Pc> pcs = Net.discover(this, s, wifi, p.phoneId(), p.pcIp());
+            List<Net.Pc> pcs = Net.discover(this, wifi, p.phoneId(), p.pcIp());
             if (stopRequested) return;
             if (pcs.isEmpty()) throw new Exception(getString(R.string.err_no_pc));
             Net.Pc pc = pcs.get(0);
@@ -110,6 +109,7 @@ public class MirrorService extends Service {
             if (ours != null) pc = ours;
             // remember it, with its current address, for a faster search next time
             if (p.pcId() == null || pc == ours) p.setPc(pc);
+            s = Net.openSocket(wifi);
             setState(CONNECTING, pc.name);
 
             if (p.screenOff()) keepAwake();

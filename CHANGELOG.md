@@ -6,6 +6,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.7.3] - 2026-12-28
+
+### Fixed
+
+- Search didn't find the PC on a new network with a VPN on the phone that apps can't bypass: some VPN apps sent the questions to all addresses to the first one. Now every address is asked from a socket of its own. / Поиск не находил ПК в новой сети, если на телефоне включён VPN, который приложения не могут обойти: некоторые VPN отправляли запросы ко всем адресам на первый из них. Теперь каждый адрес опрашивается через отдельное соединение.
+
 ## [0.7.2] - 2026-12-27
 
 ### Changed
@@ -244,7 +250,8 @@ First public version. Tested on one phone and one PC (see "Tested on" in the REA
 
 </details>
 
-[Unreleased]: https://github.com/Yany1944/TapMirror/compare/v0.7.2...HEAD
+[Unreleased]: https://github.com/Yany1944/TapMirror/compare/v0.7.3...HEAD
+[0.7.3]: https://github.com/Yany1944/TapMirror/compare/v0.7.2...v0.7.3
 [0.7.2]: https://github.com/Yany1944/TapMirror/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/Yany1944/TapMirror/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/Yany1944/TapMirror/compare/v0.6.4...v0.7.0
